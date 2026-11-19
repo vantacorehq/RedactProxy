@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="banner.svg" alt="banner" width="100%">
+</p>
+
 # RedactProxy
 
 A proxy gateway that masks personally identifiable information (PII) and secrets on the fly in requests to LLM APIs (OpenAI-compatible, Anthropic). It forwards the masked request to the provider and puts the original values back into the response (JSON and SSE stream).
