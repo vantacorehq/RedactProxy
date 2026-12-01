@@ -473,8 +473,10 @@ class Config:
             raise ValueError("UPSTREAM_TIMEOUT must be greater than zero")
         if self.max_body <= 0 or self.max_response <= 0:
             raise ValueError("body size limits must be greater than zero")
-        if self.auth_token is not None and not self.auth_token.strip():
-            raise ValueError("PROXY_TOKEN must not be empty")
+        if self.auth_token is not None and (
+            len(self.auth_token) < 32 or any(char.isspace() for char in self.auth_token)
+        ):
+            raise ValueError("PROXY_TOKEN must contain at least 32 non-whitespace characters")
 
     @classmethod
     def from_env(cls, env=None) -> "Config":
