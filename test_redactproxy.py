@@ -12,7 +12,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from redactproxy import (BlockedError, Config, Detector, Finding, Policy, ProxyServer,
-                         Redactor, StreamUnmasker, Vault)
+                         Redactor, StreamUnmasker, Vault, serve, _is_loopback_host)
 
 PEM = ("-----BEGIN RSA PRIVATE KEY-----\n"
        "MIIEowIBAAKCAQEAu1SU1LfVLPHCozMxH2Mo4lgOEePzNm0tRgeLezV6ffAt0gun\n"
@@ -200,6 +200,36 @@ def _chat(content, stream=False):
     return payload
 
 
+
+class ConfigSecurityTests(unittest.TestCase):
+    def test_upstream_must_be_http_or_https_without_credentials(self):
+        for url in (
+            "file:///etc/passwd",
+            "ftp://example.com",
+            "https://user:password@example.com",
+            "https://example.com/path?token=secret",
+            "https://example.com/#fragment",
+        ):
+            with self.subTest(url=url):
+                with self.assertRaises(ValueError):
+                    Config(upstream=url)
+
+    def test_limits_and_timeouts_must_be_positive(self):
+        with self.assertRaises(ValueError):
+            Config(timeout=0)
+        with self.assertRaises(ValueError):
+            Config(max_body=0)
+        with self.assertRaises(ValueError):
+            Config(max_response=0)
+
+    def test_public_listener_requires_proxy_authentication(self):
+        self.assertTrue(_is_loopback_host("127.0.0.1"))
+        self.assertTrue(_is_loopback_host("::1"))
+        self.assertTrue(_is_loopback_host("localhost"))
+        self.assertFalse(_is_loopback_host("0.0.0.0"))
+        with self.assertRaisesRegex(ValueError, "PROXY_TOKEN is required"):
+            serve(Config(host="0.0.0.0"))
+
 class ProxyTests(ProxyHarness, unittest.TestCase):
     def test_json_roundtrip(self):
         status, body = _call(self.base, "/v1/chat/completions",
@@ -236,6 +266,14 @@ class ProxyTests(ProxyHarness, unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertEqual(self.up.received, [])  # апстрим ничего не получил
 
+
+
+class ResponseLimitTests(ProxyHarness, unittest.TestCase):
+    def test_oversized_upstream_json_is_rejected(self):
+        self.proxy.cfg.max_response = 32
+        status, body = _call(self.base, "/v1/chat/completions", _chat("a" * 100))
+        self.assertEqual(status, 502)
+        self.assertEqual(json.loads(body), {"error": "upstream response too large"})
 
 class AuthAndMetricsTests(ProxyHarness, unittest.TestCase):
     token = "s3cret-proxy-token"
