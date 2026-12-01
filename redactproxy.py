@@ -822,6 +822,8 @@ class ProxyServer(ThreadingHTTPServer):
 
     def __init__(self, server_address, cfg: Config, redactor: Optional[Redactor] = None,
                  metrics: Optional[Metrics] = None) -> None:
+        if not cfg.auth_token and not _is_loopback_host(server_address[0]):
+            raise ValueError("PROXY_TOKEN is required when binding a non-loopback address")
         super().__init__(server_address, _Handler)
         self.cfg = cfg
         self.redactor = redactor or Redactor(Policy.from_file(cfg.policy_file))
