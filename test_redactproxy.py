@@ -135,6 +135,12 @@ class _UpstreamHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         raw = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         self.server.received.append(raw.decode("utf-8"))
+        if self.path == "/redirect":
+            self.send_response(307)
+            self.send_header("Location", "http://127.0.0.1:%d/target" % self.server.server_address[1])
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         data = json.loads(raw)
         content = data["messages"][0]["content"]
         if data.get("stream"):
@@ -264,6 +270,12 @@ class ProxyTests(ProxyHarness, unittest.TestCase):
         self.assertEqual(json.loads(body), {"text": "[EMAIL_1]", "findings": {"EMAIL": 1}})
         status, body = _call(self.base, "/_health", method="GET")
         self.assertEqual((status, json.loads(body)), (200, {"status": "ok"}))
+
+
+    def test_upstream_redirect_is_returned_not_followed(self):
+        status, _ = _call(self.base, "/redirect", _chat("hello"))
+        self.assertEqual(status, 307)
+        self.assertEqual(len(self.up.received), 1)
 
     def test_invalid_json_is_rejected(self):
         status, _ = _call(self.base, "/v1/chat/completions", raw=b"{bad json")
