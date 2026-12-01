@@ -231,6 +231,8 @@ class ConfigSecurityTests(unittest.TestCase):
         self.assertFalse(_is_loopback_host("0.0.0.0"))
         with self.assertRaisesRegex(ValueError, "PROXY_TOKEN is required"):
             serve(Config(host="0.0.0.0"))
+        with self.assertRaisesRegex(ValueError, "PROXY_TOKEN is required"):
+            ProxyServer(("0.0.0.0", 0), Config(host="0.0.0.0"))
 
 class ProxyTests(ProxyHarness, unittest.TestCase):
     def test_json_roundtrip(self):
