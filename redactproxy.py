@@ -640,6 +640,13 @@ class Metrics:
         return "\n".join(lines) + "\n"
 
 
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Return redirects to the client; never let upstream redirect the proxy elsewhere."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 class _Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.0"  # без chunked: стрим идёт «как есть» до закрытия соединения
     server_version = "RedactProxy/" + __version__
@@ -756,7 +763,8 @@ class _Handler(BaseHTTPRequestHandler):
         data_out = new_body if (new_body or method in ("POST", "PUT", "PATCH")) else None
         req = urllib.request.Request(url, data=data_out, headers=headers, method=method)
         try:
-            resp = urllib.request.urlopen(req, timeout=cfg.timeout)
+            opener = urllib.request.build_opener(_NoRedirectHandler())
+            resp = opener.open(req, timeout=cfg.timeout)
         except urllib.error.HTTPError as err:
             resp = err  # ответ апстрима с кодом ошибки отдаём клиенту как есть
         except Exception as exc:  # noqa: BLE001 — логируем только тип ошибки
