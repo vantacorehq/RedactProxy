@@ -52,11 +52,12 @@ Command-line flags take priority over environment variables.
 | `LISTEN_PORT` | `--port` | `8080` | listen port |
 | `UPSTREAM_TIMEOUT` | n/a | `120` | upstream timeout, seconds |
 | `MAX_BODY_MB` | n/a | `10` | maximum request body size |
+| `MAX_RESPONSE_MB` | n/a | `50` | maximum upstream response size, including SSE streams |
 | `POLICY_FILE` | `--policy` | n/a | path to policy.json |
 | `PROXY_TOKEN` | `--token` | n/a | access token for the proxy |
 | `LOG_LEVEL` | n/a | `INFO` | logging level |
 
-If the proxy listens on a non-loopback address without a token, a warning is logged at startup.
+The proxy refuses to start on a non-loopback address without `PROXY_TOKEN`. Upstream URLs must use HTTP(S) and cannot contain credentials, queries, or fragments. Responses are capped by `MAX_RESPONSE_MB` to bound memory use.
 
 ## Service endpoints
 
