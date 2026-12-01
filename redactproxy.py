@@ -15,6 +15,7 @@ import hmac
 import ipaddress
 import json
 import logging
+import math
 import os
 import re
 import sys
@@ -430,8 +431,6 @@ class Redactor:
 AUTH_HEADER = "X-Redact-Proxy-Token"
 HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te",
        "trailers", "transfer-encoding", "upgrade", "host", "content-length", "accept-encoding"}
-LOOPBACK = {"127.0.0.1", "localhost", "::1"}
-
 DEFAULT_UPSTREAM = "https://api.openai.com"
 
 
@@ -470,7 +469,7 @@ class Config:
             raise ValueError("LISTEN_HOST must not be empty")
         if not isinstance(self.port, int) or not 0 <= self.port <= 65535:
             raise ValueError("LISTEN_PORT must be in 0..65535")
-        if self.timeout <= 0:
+        if not math.isfinite(self.timeout) or self.timeout <= 0:
             raise ValueError("UPSTREAM_TIMEOUT must be greater than zero")
         if self.max_body <= 0 or self.max_response <= 0:
             raise ValueError("body size limits must be greater than zero")
