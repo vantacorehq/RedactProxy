@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import copy
 import hmac
+import ipaddress
 import json
 import logging
 import os
@@ -19,6 +20,7 @@ import re
 import sys
 import threading
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections import Counter
 from dataclasses import dataclass, field
@@ -442,8 +444,38 @@ class Config:
     port: int = 8080
     timeout: float = 120.0
     max_body: int = 10 * 1024 * 1024
+    max_response: int = 50 * 1024 * 1024
     policy_file: Optional[str] = None
     auth_token: Optional[str] = None
+
+    def __post_init__(self) -> None:
+        parsed = urllib.parse.urlsplit(self.upstream)
+        if (
+            parsed.scheme not in ("http", "https")
+            or not parsed.hostname
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.query
+            or parsed.fragment
+            or any(char.isspace() for char in parsed.netloc)
+        ):
+            raise ValueError("UPSTREAM_URL must be an http(s) base URL without credentials, query, or fragment")
+        try:
+            upstream_port = parsed.port
+        except ValueError:
+            raise ValueError("UPSTREAM_URL has an invalid port") from None
+        if upstream_port is not None and not 1 <= upstream_port <= 65535:
+            raise ValueError("UPSTREAM_URL port is outside 1..65535")
+        if not self.host or not self.host.strip():
+            raise ValueError("LISTEN_HOST must not be empty")
+        if not isinstance(self.port, int) or not 0 <= self.port <= 65535:
+            raise ValueError("LISTEN_PORT must be in 0..65535")
+        if self.timeout <= 0:
+            raise ValueError("UPSTREAM_TIMEOUT must be greater than zero")
+        if self.max_body <= 0 or self.max_response <= 0:
+            raise ValueError("body size limits must be greater than zero")
+        if self.auth_token is not None and not self.auth_token.strip():
+            raise ValueError("PROXY_TOKEN must not be empty")
 
     @classmethod
     def from_env(cls, env=None) -> "Config":
@@ -454,6 +486,7 @@ class Config:
             port=int(e.get("LISTEN_PORT", "8080")),
             timeout=float(e.get("UPSTREAM_TIMEOUT", "120")),
             max_body=int(float(e.get("MAX_BODY_MB", "10")) * 1024 * 1024),
+            max_response=int(float(e.get("MAX_RESPONSE_MB", "50")) * 1024 * 1024),
             policy_file=e.get("POLICY_FILE") or None,
             auth_token=e.get("PROXY_TOKEN") or None,
         )
@@ -485,6 +518,25 @@ def _slots(obj) -> list:
 
 def _sse_line(obj) -> bytes:
     return b"data: " + json.dumps(obj, ensure_ascii=False).encode("utf-8") + b"\n"
+
+
+class ResponseTooLarge(Exception):
+    """Upstream response exceeded the configured byte budget."""
+
+
+class LimitedLineReader:
+    """Bounded readline adapter for SSE streams."""
+
+    def __init__(self, response, limit: int) -> None:
+        self.response = response
+        self.remaining = limit
+
+    def readline(self) -> bytes:
+        line = self.response.readline(self.remaining + 1)
+        self.remaining -= len(line)
+        if self.remaining < 0:
+            raise ResponseTooLarge()
+        return line
 
 
 def sse_unmask(resp, vault: Vault) -> Iterator[bytes]:
@@ -653,6 +705,8 @@ class _Handler(BaseHTTPRequestHandler):
         if length > cfg.max_body:
             return self._json(413, {"error": "request body too large"})
         body = self.rfile.read(length) if length else b""
+        if len(body) != length:
+            return self._json(400, {"error": "incomplete request body"})
 
         # 5) dry-run
         if method == "POST" and route == "/_redact":
@@ -718,16 +772,28 @@ class _Handler(BaseHTTPRequestHandler):
 
             if base == "text/event-stream":
                 self._relay_head(status, rheaders, None)
-                chunks = sse_unmask(resp, vault) if can_unmask else iter(resp.readline, b"")
+                reader = LimitedLineReader(resp, cfg.max_response)
+                chunks = sse_unmask(reader, vault) if can_unmask else iter(reader.readline, b"")
+                total = 0
                 try:
                     for chunk in chunks:
+                        total += len(chunk)
+                        if total > cfg.max_response:
+                            raise ResponseTooLarge()
                         self.wfile.write(chunk)
                         self.wfile.flush()
+                except ResponseTooLarge:
+                    metrics.inc("upstream_errors_total")
+                    log.warning("upstream stream exceeded response limit")
                 except OSError:
                     log.info("client disconnected during stream")
                 return
 
-            data = resp.read()
+            data = resp.read(cfg.max_response + 1)
+            if len(data) > cfg.max_response:
+                metrics.inc("upstream_errors_total")
+                log.warning("upstream response exceeded configured limit")
+                return self._json(502, {"error": "upstream response too large"})
             if can_unmask:
                 if base.endswith("json"):
                     try:
@@ -766,11 +832,20 @@ class ProxyServer(ThreadingHTTPServer):
         log.error("handler error: %s", exc_type.__name__ if exc_type else "unknown")
 
 
+def _is_loopback_host(host: str) -> bool:
+    if host.lower() == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host.split("%", 1)[0]).is_loopback
+    except ValueError:
+        return False
+
+
 def serve(cfg: Config) -> None:
     """Запускает прокси и работает до Ctrl+C."""
     redactor = Redactor(Policy.from_file(cfg.policy_file))
-    if not cfg.auth_token and cfg.host not in LOOPBACK:
-        log.warning("прокси слушает %s без PROXY_TOKEN — любой в сети сможет им пользоваться", cfg.host)
+    if not cfg.auth_token and not _is_loopback_host(cfg.host):
+        raise ValueError("PROXY_TOKEN is required when listening on a non-loopback address")
     server = ProxyServer((cfg.host, cfg.port), cfg, redactor)
     log.info("listening on http://%s:%d -> %s", cfg.host, server.server_address[1], cfg.upstream)
     try:
