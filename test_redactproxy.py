@@ -3,6 +3,7 @@ import os
 
 os.environ["no_proxy"] = "127.0.0.1,localhost"  # локальные запросы мимо системного прокси
 
+import http.client
 import json
 import re
 import threading
@@ -273,8 +274,18 @@ class ProxyTests(ProxyHarness, unittest.TestCase):
 
 
     def test_upstream_redirect_is_returned_not_followed(self):
-        status, _ = _call(self.base, "/redirect", _chat("hello"))
-        self.assertEqual(status, 307)
+        connection = http.client.HTTPConnection(*self.proxy.server_address, timeout=10)
+        payload = json.dumps(_chat("hello")).encode("utf-8")
+        connection.request(
+            "POST",
+            "/redirect",
+            body=payload,
+            headers={"Content-Type": "application/json", "Content-Length": str(len(payload))},
+        )
+        response = connection.getresponse()
+        self.assertEqual(response.status, 307)
+        response.read()
+        connection.close()
         self.assertEqual(len(self.up.received), 1)
 
     def test_invalid_json_is_rejected(self):
