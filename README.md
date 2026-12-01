@@ -25,7 +25,7 @@ A proxy gateway that masks personally identifiable information (PII) and secrets
 
 ```bash
 export UPSTREAM_URL=https://api.openai.com
-export PROXY_TOKEN=choose-a-long-token
+export PROXY_TOKEN=replace-with-at-least-32-random-characters
 python redactproxy.py serve --port 8080 --policy policy.example.json
 ```
 
@@ -57,7 +57,7 @@ Command-line flags take priority over environment variables.
 | `PROXY_TOKEN` | `--token` | n/a | access token for the proxy |
 | `LOG_LEVEL` | n/a | `INFO` | logging level |
 
-The proxy refuses to start on a non-loopback address without `PROXY_TOKEN`. Upstream URLs must use HTTP(S) and cannot contain credentials, queries, or fragments. Responses are capped by `MAX_RESPONSE_MB` to bound memory use.
+`PROXY_TOKEN` must contain at least 32 non-whitespace characters. The proxy refuses to start on a non-loopback address without `PROXY_TOKEN`. Upstream URLs must use HTTP(S) and cannot contain credentials, queries, or fragments. Responses are capped by `MAX_RESPONSE_MB` to bound memory use.
 
 ## Service endpoints
 
