@@ -221,6 +221,8 @@ class ConfigSecurityTests(unittest.TestCase):
             Config(max_body=0)
         with self.assertRaises(ValueError):
             Config(max_response=0)
+        with self.assertRaises(ValueError):
+            Config(auth_token="short")
 
     def test_public_listener_requires_proxy_authentication(self):
         self.assertTrue(_is_loopback_host("127.0.0.1"))
@@ -276,7 +278,7 @@ class ResponseLimitTests(ProxyHarness, unittest.TestCase):
         self.assertEqual(json.loads(body), {"error": "upstream response too large"})
 
 class AuthAndMetricsTests(ProxyHarness, unittest.TestCase):
-    token = "s3cret-proxy-token"
+    token = "test-proxy-token-0123456789abcdef-xyz"
 
     def test_requires_token(self):
         status, _ = _call(self.base, "/v1/chat/completions", _chat("hi"))
