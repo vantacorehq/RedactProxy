@@ -561,7 +561,9 @@ class Config:
         if not isinstance(self.max_concurrency, int) or isinstance(self.max_concurrency, bool) or not 1 <= self.max_concurrency <= 64:
             raise ValueError("MAX_CONCURRENCY must be in 1..64")
         if self.auth_token is not None and (
-            len(self.auth_token) < 32 or any(char.isspace() for char in self.auth_token)
+            not isinstance(self.auth_token, str)
+            or len(self.auth_token) < 32
+            or any(char.isspace() for char in self.auth_token)
         ):
             raise ValueError("PROXY_TOKEN must contain at least 32 non-whitespace characters")
 
