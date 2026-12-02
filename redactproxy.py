@@ -519,6 +519,10 @@ class Config:
     auth_token: Optional[str] = None
 
     def __post_init__(self) -> None:
+        if not isinstance(self.upstream, str) or not self.upstream:
+            raise ValueError("UPSTREAM_URL must be a non-empty string")
+        if not isinstance(self.host, str) or not self.host.strip():
+            raise ValueError("LISTEN_HOST must be a non-empty string")
         parsed = urllib.parse.urlsplit(self.upstream)
         if (
             parsed.scheme not in ("http", "https")
