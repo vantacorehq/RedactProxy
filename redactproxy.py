@@ -463,6 +463,7 @@ class Config:
     timeout: float = 120.0
     max_body: int = 10 * 1024 * 1024
     max_response: int = 50 * 1024 * 1024
+    max_concurrency: int = 32
     policy_file: Optional[str] = None
     auth_token: Optional[str] = None
 
@@ -492,6 +493,8 @@ class Config:
             raise ValueError("UPSTREAM_TIMEOUT must be greater than zero")
         if self.max_body <= 0 or self.max_response <= 0:
             raise ValueError("body size limits must be greater than zero")
+        if not isinstance(self.max_concurrency, int) or isinstance(self.max_concurrency, bool) or not 1 <= self.max_concurrency <= 64:
+            raise ValueError("MAX_CONCURRENCY must be in 1..64")
         if self.auth_token is not None and (
             len(self.auth_token) < 32 or any(char.isspace() for char in self.auth_token)
         ):
@@ -507,6 +510,7 @@ class Config:
             timeout=float(e.get("UPSTREAM_TIMEOUT", "120")),
             max_body=int(float(e.get("MAX_BODY_MB", "10")) * 1024 * 1024),
             max_response=int(float(e.get("MAX_RESPONSE_MB", "50")) * 1024 * 1024),
+            max_concurrency=int(e.get("MAX_CONCURRENCY", "32")),
             policy_file=e.get("POLICY_FILE") or None,
             auth_token=e.get("PROXY_TOKEN") or None,
         )
