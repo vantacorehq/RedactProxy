@@ -132,6 +132,17 @@ def ipv4(value: str) -> bool:
 
 _OCTET = r"(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)"
 
+def ipv6(value: str) -> bool:
+    """Validate IPv6 and leave unspecified/loopback addresses untouched."""
+    try:
+        address = ipaddress.IPv6Address(value)
+    except ValueError:
+        return False
+    return not address.is_unspecified and not address.is_loopback
+
+
+_IPV6 = r"(?<![0-9A-Fa-f:])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?![0-9A-Fa-f:])"
+
 DEFAULT_DETECTORS: List[Detector] = [
     Detector("PRIVATE_KEY",
              re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]+?-----END [A-Z ]*PRIVATE KEY-----"),
@@ -194,6 +205,8 @@ DEFAULT_DETECTORS: List[Detector] = [
              validator=phone, priority=50),
     Detector("IP_ADDRESS", re.compile(r"\b(?:" + _OCTET + r"\.){3}" + _OCTET + r"\b"),
              validator=ipv4, priority=60),
+    Detector("IPV6_ADDRESS", re.compile(_IPV6),
+             validator=ipv6, priority=60),
 ]
 
 
