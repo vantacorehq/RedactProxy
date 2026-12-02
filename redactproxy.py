@@ -300,14 +300,22 @@ class Vault:
         self._by_token: Dict[str, str] = {}
         self._by_value: Dict[tuple, str] = {}
         self._counts: Counter = Counter()
+        self._reserved: set = set()
+
+    def reserve_text(self, text: str) -> None:
+        """Keep user-supplied token-looking strings distinct from generated tokens."""
+        self._reserved.update(TOKEN_RE.findall(text))
 
     def token_for(self, kind: str, value: str) -> str:
         """Возвращает токен вида [KIND_N]; одно значение — один токен."""
         key = (kind, value)
         token = self._by_value.get(key)
         if token is None:
-            self._counts[kind] += 1
-            token = "[%s_%d]" % (kind, self._counts[kind])
+            while True:
+                self._counts[kind] += 1
+                token = "[%s_%d]" % (kind, self._counts[kind])
+                if token not in self._reserved and token not in self._by_token:
+                    break
             self._by_value[key] = token
             self._by_token[token] = value
         return token
@@ -447,6 +455,7 @@ class Redactor:
         """Маскирует текст. При действии block выбрасывает BlockedError, ничего не возвращая."""
         if not text:
             return text
+        vault.reserve_text(text)
         blocked = set()
         parts: List[str] = []
         recorded: List[Finding] = []
@@ -474,17 +483,32 @@ class Redactor:
 
     def redact_json(self, obj, vault: Vault, findings: Optional[List[Finding]] = None):
         """Рекурсивно маскирует строки; ключи не трогает, значения SKIP_KEYS пропускает."""
+        self._reserve_json_tokens(obj, vault)
+        return self._redact_json(obj, vault, findings)
+
+    def _reserve_json_tokens(self, obj, vault: Vault) -> None:
+        if isinstance(obj, str):
+            vault.reserve_text(obj)
+        elif isinstance(obj, list):
+            for item in obj:
+                self._reserve_json_tokens(item, vault)
+        elif isinstance(obj, dict):
+            for key, value in obj.items():
+                if key not in SKIP_KEYS or not isinstance(value, str):
+                    self._reserve_json_tokens(value, vault)
+
+    def _redact_json(self, obj, vault: Vault, findings: Optional[List[Finding]] = None):
         if isinstance(obj, str):
             return self.redact_text(obj, vault, findings)
         if isinstance(obj, list):
-            return [self.redact_json(x, vault, findings) for x in obj]
+            return [self._redact_json(x, vault, findings) for x in obj]
         if isinstance(obj, dict):
             out = {}
             for k, v in obj.items():
                 if k in SKIP_KEYS and isinstance(v, str):
                     out[k] = v
                 else:
-                    out[k] = self.redact_json(v, vault, findings)
+                    out[k] = self._redact_json(v, vault, findings)
             return out
         return obj
 
