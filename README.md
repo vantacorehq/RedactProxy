@@ -70,7 +70,7 @@ All other paths are forwarded upstream. Proxy status codes: 401 invalid token, 4
 
 ## Detectors
 
-27 built in: `PRIVATE_KEY`, `AWS_KEY`, `GITHUB_TOKEN`, `GITHUB_PAT`, `GITLAB_TOKEN`, `NPM_TOKEN`, `PYPI_TOKEN`, `HF_TOKEN`, `GOOGLE_API_KEY`, `STRIPE_KEY`, `STRIPE_WEBHOOK_SECRET`, `AWS_SECRET_ACCESS_KEY`, `API_KEY`, `SLACK_TOKEN`, `JWT`, `BEARER_TOKEN`, `URL_CREDENTIALS`, `SECRET` (all `redact`), `CREDIT_CARD` (Luhn), `IBAN` (mod-97), `INN`, `SNILS` (checksums), `PASSPORT_RU`, `SSN`, `EMAIL`, `PHONE`, `IP_ADDRESS` (all `mask`). List with priorities: `python tools.py list`.
+28 built in: `PRIVATE_KEY`, `AWS_KEY`, `GITHUB_TOKEN`, `GITHUB_PAT`, `GITLAB_TOKEN`, `NPM_TOKEN`, `PYPI_TOKEN`, `HF_TOKEN`, `GOOGLE_API_KEY`, `STRIPE_KEY`, `STRIPE_WEBHOOK_SECRET`, `AWS_SECRET_ACCESS_KEY`, `API_KEY`, `SLACK_TOKEN`, `JWT`, `BEARER_TOKEN`, `URL_CREDENTIALS`, `SECRET` (all `redact`), `CREDIT_CARD` (Luhn), `IBAN` (mod-97), `INN`, `SNILS` (checksums), `PASSPORT_RU`, `SSN`, `EMAIL`, `PHONE`, `IP_ADDRESS` (IPv4), `IPV6_ADDRESS` (all `mask`). List with priorities: `python tools.py list`.
 
 When matches overlap, the detector with the lower priority number wins, then the longer match.
 
