@@ -348,6 +348,34 @@ class ProxyTests(ProxyHarness, unittest.TestCase):
         self.assertEqual(self.up.received, [])  # апстрим ничего не получил
 
 
+    def test_non_chunked_transfer_encoding_is_rejected_and_connection_closed(self):
+        connection = http.client.HTTPConnection(*self.proxy.server_address, timeout=10)
+        connection.putrequest("POST", "/v1/chat/completions")
+        connection.putheader("Transfer-Encoding", "gzip")
+        connection.endheaders()
+        connection.send(b"compressed")
+        response = connection.getresponse()
+        self.assertEqual(response.status, 411)
+        self.assertEqual(response.getheader("Connection"), "close")
+        response.read()
+        connection.close()
+        self.assertEqual(self.up.received, [])
+
+    def test_duplicate_content_length_is_rejected(self):
+        connection = http.client.HTTPConnection(*self.proxy.server_address, timeout=10)
+        connection.putrequest("POST", "/v1/chat/completions")
+        connection.putheader("Content-Length", "2")
+        connection.putheader("Content-Length", "3")
+        connection.endheaders()
+        connection.send(b"{}")
+        response = connection.getresponse()
+        self.assertEqual(response.status, 400)
+        self.assertEqual(response.getheader("Connection"), "close")
+        response.read()
+        connection.close()
+        self.assertEqual(self.up.received, [])
+
+
 
 class ResponseLimitTests(ProxyHarness, unittest.TestCase):
     def test_oversized_upstream_json_is_rejected(self):
