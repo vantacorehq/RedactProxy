@@ -187,7 +187,7 @@ DEFAULT_DETECTORS: List[Detector] = [
              group=1, priority=9, default_action="redact"),
     Detector("CREDIT_CARD", re.compile(r"(?<![\d-])(?:\d[ -]?){13,19}(?![\d-])"),
              validator=luhn, priority=20),
-    Detector("IBAN", re.compile(r"\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b"),
+    Detector("IBAN", re.compile(r"\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b", re.I),
              validator=iban, priority=21),
     Detector("INN", re.compile(r"\bинн\b\D{0,3}(\d{12}|\d{10})\b", re.I),
              validator=inn, group=1, priority=30),
@@ -201,7 +201,7 @@ DEFAULT_DETECTORS: List[Detector] = [
              priority=40),
     Detector("PHONE",
              re.compile(r"(?<![\w+])(?:\+\d{1,3}|8)[\s\-(]*\d{2,4}[\s\-)]*\d{2,4}[\s\-]*\d{2,4}"
-                        r"(?:[\s\-]*\d{2,4})?(?!\w)"),
+                        r"(?:[\s\-]*\d{2,4})?(?!\w)|(?<!\w)\d{3}[ .-]\d{3}[ .-]\d{4}(?!\w)"),
              validator=phone, priority=50),
     Detector("IP_ADDRESS", re.compile(r"\b(?:" + _OCTET + r"\.){3}" + _OCTET + r"\b"),
              validator=ipv4, priority=60),
@@ -227,7 +227,7 @@ def build_custom(spec: dict) -> Detector:
 # =====================================================================
 
 TOKEN_RE = re.compile(r"\[[A-Z][A-Z0-9_]*_\d+\]")
-PARTIAL_RE = re.compile(r"\[[A-Z0-9_]{0,40}$")
+PARTIAL_RE = re.compile(r"\[[A-Z0-9_]{0,128}$")
 SKIP_KEYS = {"model", "role", "type", "id", "object", "stop_reason", "finish_reason"}
 
 
@@ -324,13 +324,31 @@ class Policy:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         if not isinstance(data, dict):
             raise ValueError("policy root must be an object")
+        for key in ("unmask_responses", "passthrough_binary"):
+            if key in data and not isinstance(data[key], bool):
+                raise ValueError(f"{key} must be a boolean")
+        actions = data.get("actions", {})
+        disabled = data.get("disabled", [])
+        allowlist = data.get("allowlist", [])
+        custom = data.get("custom", [])
+        if not isinstance(actions, dict):
+            raise ValueError("actions must be an object")
+        if not isinstance(disabled, list) or not all(isinstance(x, str) for x in disabled):
+            raise ValueError("disabled must be a list of detector names")
+        if not isinstance(allowlist, list) or not all(isinstance(x, str) for x in allowlist):
+            raise ValueError("allowlist must be a list of strings")
+        if not isinstance(custom, list) or not all(isinstance(x, dict) for x in custom):
+            raise ValueError("custom must be a list of detector objects")
+        valid_actions = {"mask", "redact", "block", "allow"}
+        if any(not isinstance(v, str) or v.lower() not in valid_actions for v in actions.values()):
+            raise ValueError("actions contain an unsupported action")
         return cls(
-            actions={str(k).upper(): str(v).lower() for k, v in dict(data.get("actions", {})).items()},
-            disabled={str(x).upper() for x in data.get("disabled", [])},
-            allowlist={str(x) for x in data.get("allowlist", [])},
-            custom=list(data.get("custom", [])),
-            unmask_responses=bool(data.get("unmask_responses", True)),
-            passthrough_binary=bool(data.get("passthrough_binary", False)),
+            actions={str(k).upper(): v.lower() for k, v in actions.items()},
+            disabled={x.upper() for x in disabled},
+            allowlist=set(allowlist),
+            custom=custom,
+            unmask_responses=data.get("unmask_responses", True),
+            passthrough_binary=data.get("passthrough_binary", False),
         )
 
 
