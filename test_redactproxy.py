@@ -377,6 +377,22 @@ class ProxyTests(ProxyHarness, unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertEqual(self.up.received, [])  # апстрим ничего не получил
 
+    def test_oversized_request_body_closes_connection(self):
+        self.proxy.cfg.max_body = 8
+        connection = http.client.HTTPConnection(*self.proxy.server_address, timeout=10)
+        connection.request(
+            "POST",
+            "/v1/chat/completions",
+            body=b"x" * 9,
+            headers={"Content-Type": "application/json"},
+        )
+        response = connection.getresponse()
+        self.assertEqual(response.status, 413)
+        self.assertEqual(response.getheader("Connection"), "close")
+        response.read()
+        connection.close()
+        self.assertEqual(self.up.received, [])
+
 
     def test_non_chunked_transfer_encoding_is_rejected_and_connection_closed(self):
         connection = http.client.HTTPConnection(*self.proxy.server_address, timeout=10)
@@ -416,6 +432,21 @@ class ResponseLimitTests(ProxyHarness, unittest.TestCase):
 
 class AuthAndMetricsTests(ProxyHarness, unittest.TestCase):
     token = "test-proxy-token-0123456789abcdef-xyz"
+
+    def test_unauthorized_request_body_closes_connection(self):
+        connection = http.client.HTTPConnection(*self.proxy.server_address, timeout=10)
+        connection.request(
+            "POST",
+            "/v1/chat/completions",
+            body=b"{}",
+            headers={"Content-Type": "application/json"},
+        )
+        response = connection.getresponse()
+        self.assertEqual(response.status, 401)
+        self.assertEqual(response.getheader("Connection"), "close")
+        response.read()
+        connection.close()
+        self.assertEqual(self.up.received, [])
 
     def test_requires_token(self):
         status, _ = _call(self.base, "/v1/chat/completions", _chat("hi"))
