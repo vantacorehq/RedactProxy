@@ -739,6 +739,12 @@ class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
 
 class _Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.0"  # без chunked: стрим идёт «как есть» до закрытия соединения
+
+    def setup(self) -> None:
+        super().setup()
+        # Bound request-line, header and body reads so a slow client cannot
+        # occupy one of the bounded worker slots indefinitely.
+        self.connection.settimeout(self.server.cfg.timeout)
     server_version = "RedactProxy/" + __version__
 
     def log_message(self, fmt, *args) -> None:  # штатный access-лог отключён
