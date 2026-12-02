@@ -126,8 +126,12 @@ def phone(value: str) -> bool:
 
 
 def ipv4(value: str) -> bool:
-    """IPv4: исключаем «пустой» и loopback-адреса."""
-    return value not in ("0.0.0.0", "127.0.0.1")
+    """Validate IPv4 and leave unspecified and all loopback addresses untouched."""
+    try:
+        address = ipaddress.IPv4Address(value)
+    except ValueError:
+        return False
+    return not address.is_unspecified and not address.is_loopback
 
 
 _OCTET = r"(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)"
