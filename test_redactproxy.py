@@ -13,7 +13,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from redactproxy import (BlockedError, Config, Detector, Finding, Policy, ProxyServer,
-                         Redactor, StreamUnmasker, Vault, serve, _is_loopback_host)
+                         Redactor, StreamUnmasker, Vault, main, serve, _is_loopback_host)
 
 PEM = ("-----BEGIN RSA PRIVATE KEY-----\n"
        "MIIEowIBAAKCAQEAu1SU1LfVLPHCozMxH2Mo4lgOEePzNm0tRgeLezV6ffAt0gun\n"
@@ -251,6 +251,13 @@ class ConfigSecurityTests(unittest.TestCase):
             Config(max_response=0)
         with self.assertRaises(ValueError):
             Config(auth_token="short")
+
+    def test_cli_upstream_override_is_revalidated(self):
+        from unittest.mock import patch
+        with patch("redactproxy.serve") as serve_mock:
+            code = main(["serve", "--upstream", "file:///etc/passwd"])
+        self.assertEqual(code, 1)
+        serve_mock.assert_not_called()
 
     def test_concurrency_limit_is_validated(self):
         with self.assertRaises(ValueError):
