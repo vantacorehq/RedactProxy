@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "redactproxy"
-version = "0.1.0"  # держите в синхроне с __version__ в redactproxy.py
-description = "Прокси-шлюз, маскирующий PII и секреты в запросах к LLM API (без зависимостей)"
+version = "0.2.0"  # держите в синхроне с __version__ в redactproxy.py
+description = "PII and credential redaction proxy for LLM APIs with bounded request concurrency"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
