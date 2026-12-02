@@ -226,6 +226,19 @@ def build_custom(spec: dict) -> Detector:
         raise ValueError("custom detector name must be a valid identifier of at most 100 characters")
     if not isinstance(pattern, str):
         raise ValueError("custom detector pattern must be a string")
+    if not pattern or len(pattern) > MAX_CUSTOM_PATTERN_CHARS:
+        raise ValueError(f"custom detector pattern must contain 1..{MAX_CUSTOM_PATTERN_CHARS} characters")
+    if re.search(r"\\[1-9]|\\g[<{]", pattern):
+        raise ValueError("custom detector backreferences are not supported")
+    if re.search(r"\([^)]*[+*{][^)]*\)[+*{]", pattern):
+        raise ValueError("nested quantified groups are not supported")
+    if re.search(r"\([^)]*\|[^)]*\)[+*{]", pattern):
+        raise ValueError("quantified alternation groups are not supported")
+    for quantifier in re.finditer(r"\{(\d+)(?:,(\d*))?\}", pattern):
+        lower = int(quantifier.group(1))
+        upper = int(quantifier.group(2)) if quantifier.group(2) else lower
+        if lower > 1000 or upper > 1000:
+            raise ValueError("custom detector repetition bounds must not exceed 1000")
     if not isinstance(group, int) or isinstance(group, bool) or group < 0:
         raise ValueError("custom detector group must be a non-negative integer")
     if not isinstance(priority, int) or isinstance(priority, bool):
@@ -361,8 +374,12 @@ class Policy:
             raise ValueError("disabled must be a list of detector names")
         if not isinstance(allowlist, list) or not all(isinstance(x, str) for x in allowlist):
             raise ValueError("allowlist must be a list of strings")
-        if not isinstance(custom, list) or not all(isinstance(x, dict) for x in custom):
-            raise ValueError("custom must be a list of detector objects")
+        if (
+            not isinstance(custom, list)
+            or len(custom) > MAX_CUSTOM_DETECTORS
+            or not all(isinstance(x, dict) for x in custom)
+        ):
+            raise ValueError(f"custom must be a list of at most {MAX_CUSTOM_DETECTORS} detector objects")
         valid_actions = {"mask", "redact", "block", "allow"}
         if any(not isinstance(v, str) or v.lower() not in valid_actions for v in actions.values()):
             raise ValueError("actions contain an unsupported action")
@@ -503,6 +520,8 @@ class Redactor:
 # =====================================================================
 
 AUTH_HEADER = "X-Redact-Proxy-Token"
+MAX_CUSTOM_DETECTORS = 32
+MAX_CUSTOM_PATTERN_CHARS = 256
 HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te",
        "trailers", "transfer-encoding", "upgrade", "host", "content-length", "accept-encoding"}
 DEFAULT_UPSTREAM = "https://api.openai.com"
