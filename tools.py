@@ -42,7 +42,7 @@ def check_policy(path) -> list:
             errors.append(where + ": ожидается объект")
             continue
         name, pattern = spec.get("name"), spec.get("pattern")
-        if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", name):
+        if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,99}", name):
             errors.append(where + ": name должно быть латинским идентификатором")
         else:
             known.add(name.upper())
@@ -55,14 +55,16 @@ def check_policy(path) -> list:
             except re.error as exc:
                 errors.append("%s: некорректный pattern (%s)" % (where, exc.msg))
         group = spec.get("group", 0)
-        if not isinstance(group, int) or group < 0:
+        if not isinstance(group, int) or isinstance(group, bool) or group < 0:
             errors.append(where + ": group должен быть целым числом >= 0")
         elif compiled is not None and group > compiled.groups:
             errors.append(where + ": group больше числа групп в pattern")
-        if not isinstance(spec.get("priority", 45), int):
+        if not isinstance(spec.get("priority", 45), int) or isinstance(spec.get("priority", 45), bool):
             errors.append(where + ": priority должен быть целым числом")
         if str(spec.get("action", "mask")).lower() not in VALID_ACTIONS:
             errors.append(where + ": action должен быть одним из " + "/".join(VALID_ACTIONS))
+        if "ignore_case" in spec and not isinstance(spec["ignore_case"], bool):
+            errors.append(where + ": ignore_case должен быть true/false")
 
     actions = data.get("actions", {})
     if not isinstance(actions, dict):
