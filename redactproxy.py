@@ -212,13 +212,33 @@ DEFAULT_DETECTORS: List[Detector] = [
 
 def build_custom(spec: dict) -> Detector:
     """Строит детектор из описания в политике (поле custom)."""
-    flags = re.I if spec.get("ignore_case") else 0
+    name = spec.get("name")
+    pattern = spec.get("pattern")
+    group = spec.get("group", 0)
+    priority = spec.get("priority", 45)
+    action = spec.get("action", "mask")
+    ignore_case = spec.get("ignore_case", False)
+    if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,99}", name):
+        raise ValueError("custom detector name must be a valid identifier of at most 100 characters")
+    if not isinstance(pattern, str):
+        raise ValueError("custom detector pattern must be a string")
+    if not isinstance(group, int) or isinstance(group, bool) or group < 0:
+        raise ValueError("custom detector group must be a non-negative integer")
+    if not isinstance(priority, int) or isinstance(priority, bool):
+        raise ValueError("custom detector priority must be an integer")
+    if not isinstance(action, str) or action.lower() not in {"mask", "redact", "block", "allow"}:
+        raise ValueError("custom detector action is invalid")
+    if not isinstance(ignore_case, bool):
+        raise ValueError("custom detector ignore_case must be a boolean")
+    compiled = re.compile(pattern, re.I if ignore_case else 0)
+    if group > compiled.groups:
+        raise ValueError("custom detector group exceeds the pattern's capture groups")
     return Detector(
-        name=str(spec["name"]).upper(),
-        pattern=re.compile(spec["pattern"], flags),
-        group=int(spec.get("group", 0)),
-        priority=int(spec.get("priority", 45)),
-        default_action=str(spec.get("action", "mask")).lower(),
+        name=name.upper(),
+        pattern=compiled,
+        group=group,
+        priority=priority,
+        default_action=action.lower(),
     )
 
 
@@ -228,7 +248,7 @@ def build_custom(spec: dict) -> Detector:
 
 TOKEN_RE = re.compile(r"\[[A-Z][A-Z0-9_]*_\d+\]")
 PARTIAL_RE = re.compile(r"\[[A-Z0-9_]{0,128}$")
-SKIP_KEYS = {"model", "role", "type", "id", "object", "stop_reason", "finish_reason"}
+SKIP_KEYS = {"model", "role", "type", "object", "stop_reason", "finish_reason"}
 
 
 class BlockedError(Exception):
