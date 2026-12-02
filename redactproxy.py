@@ -859,6 +859,30 @@ class ProxyServer(ThreadingHTTPServer):
         self.cfg = cfg
         self.redactor = redactor or Redactor(Policy.from_file(cfg.policy_file))
         self.metrics = metrics or Metrics()
+        self._request_slots = threading.BoundedSemaphore(cfg.max_concurrency)
+
+    def process_request(self, request, client_address) -> None:
+        if not self._request_slots.acquire(blocking=False):
+            try:
+                request.sendall(
+                    b"HTTP/1.1 503 Service Unavailable\\r\\n"
+                    b"Connection: close\\r\\nContent-Length: 0\\r\\n\\r\\n"
+                )
+            except OSError:
+                pass
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self._request_slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address) -> None:
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._request_slots.release()
 
     def handle_error(self, request, client_address) -> None:
         # Не печатаем трейсбэк с возможными данными — только тип ошибки.
