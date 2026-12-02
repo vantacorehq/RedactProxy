@@ -493,9 +493,8 @@ class Redactor:
             for item in obj:
                 self._reserve_json_tokens(item, vault)
         elif isinstance(obj, dict):
-            for key, value in obj.items():
-                if key not in SKIP_KEYS or not isinstance(value, str):
-                    self._reserve_json_tokens(value, vault)
+            for value in obj.values():
+                self._reserve_json_tokens(value, vault)
 
     def _redact_json(self, obj, vault: Vault, findings: Optional[List[Finding]] = None):
         if isinstance(obj, str):
