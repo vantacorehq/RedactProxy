@@ -46,6 +46,13 @@ class RedactorTests(unittest.TestCase):
         bad = "Карта 1234 5678 9012 3456."
         self.assertEqual(mask(bad)[0], bad)  # не проходит Luhn
 
+    def test_ipv6_addresses_are_masked_and_round_trip(self):
+        text = "connect to 2001:db8::1 and leave ::1 local"
+        out, vault = mask(text)
+        self.assertIn("[IPV6_ADDRESS_1]", out)
+        self.assertIn("::1", out)
+        self.assertEqual(vault.restore(out), text)
+
     def test_inn_and_snils(self):
         self.assertEqual(mask("ИНН 7707083893")[0], "ИНН [INN_1]")
         self.assertEqual(mask("ИНН 7707083894")[0], "ИНН 7707083894")
