@@ -147,6 +147,24 @@ class RedactorTests(unittest.TestCase):
         out = Redactor().redact_json({"id": "alice@example.com"}, Vault(), [])
         self.assertEqual(out, {"id": "[EMAIL_1]"})
 
+
+    def test_custom_detector_rejects_pathological_patterns(self):
+        for pattern in ("(a+)+$", "(a|aa)+$", r"(a)\1", "a{1001}"):
+            with self.subTest(pattern=pattern), self.assertRaises(ValueError):
+                Redactor(Policy(custom=[{"name": "UNSAFE", "pattern": pattern}]))
+        with self.assertRaises(ValueError):
+            Redactor(Policy(custom=[{"name": "TOO_LONG", "pattern": "a" * 257}]))
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "policy.json")
+            with open(path, "w", encoding="utf-8") as stream:
+                json.dump(
+                    {"custom": [{"name": f"D{i}", "pattern": "x"} for i in range(33)]},
+                    stream,
+                )
+            with self.assertRaises(ValueError):
+                Policy.from_file(path)
+
     def test_custom_detector_names_and_groups_are_validated(self):
         with self.assertRaises(ValueError):
             Redactor(Policy(custom=[{"name": "bad-name", "pattern": r"\\d+"}]))
