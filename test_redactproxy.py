@@ -7,6 +7,7 @@ import http.client
 import json
 import re
 import threading
+import tempfile
 import unittest
 import urllib.error
 import urllib.request
@@ -27,6 +28,17 @@ def mask(text, redactor=None):
     return out, vault
 
 
+class PolicyValidationTests(unittest.TestCase):
+    def test_boolean_policy_flags_reject_string_values(self):
+        for key in ("unmask_responses", "passthrough_binary"):
+            with self.subTest(key=key), tempfile.TemporaryDirectory() as directory:
+                path = os.path.join(directory, "policy.json")
+                with open(path, "w", encoding="utf-8") as stream:
+                    json.dump({key: "false"}, stream)
+                with self.assertRaises(ValueError):
+                    Policy.from_file(path)
+
+
 class RedactorTests(unittest.TestCase):
     def test_email_phone_roundtrip(self):
         text = "Позвоните +7 (495) 123-45-67 или пишите a@b.com"
@@ -35,6 +47,14 @@ class RedactorTests(unittest.TestCase):
         self.assertIn("[EMAIL_1]", out)
         self.assertNotIn("a@b.com", out)
         self.assertEqual(vault.restore(out), text)
+
+    def test_lowercase_iban_is_detected(self):
+        out, _ = mask("IBAN: de89370400440532013000")
+        self.assertIn("[IBAN_1]", out)
+
+    def test_plain_us_phone_format_is_detected(self):
+        out, _ = mask("Call 415-555-0199")
+        self.assertIn("[PHONE_1]", out)
 
     def test_same_value_same_token(self):
         out, _ = mask("a@b.com, again a@b.com, and c@d.com")
