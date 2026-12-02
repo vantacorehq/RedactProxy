@@ -247,7 +247,10 @@ def build_custom(spec: dict) -> Detector:
         raise ValueError("custom detector action is invalid")
     if not isinstance(ignore_case, bool):
         raise ValueError("custom detector ignore_case must be a boolean")
-    compiled = re.compile(pattern, re.I if ignore_case else 0)
+    try:
+        compiled = re.compile(pattern, re.I if ignore_case else 0)
+    except re.error as error:
+        raise ValueError("custom detector pattern is invalid") from error
     if group > compiled.groups:
         raise ValueError("custom detector group exceeds the pattern's capture groups")
     return Detector(
@@ -398,8 +401,11 @@ class Redactor:
 
     def __init__(self, policy: Optional[Policy] = None, extra_detectors=None) -> None:
         self.policy = policy or Policy()
-        if len(self.policy.custom) > MAX_CUSTOM_DETECTORS:
-            raise ValueError(f"at most {MAX_CUSTOM_DETECTORS} custom detectors are allowed")
+        if (
+            not isinstance(self.policy.custom, list)
+            or len(self.policy.custom) > MAX_CUSTOM_DETECTORS
+        ):
+            raise ValueError(f"custom detectors must be a list of at most {MAX_CUSTOM_DETECTORS} items")
         disabled = {d.upper() for d in self.policy.disabled}
         detectors = [d for d in DEFAULT_DETECTORS if d.name not in disabled]
         detectors += [build_custom(spec) for spec in self.policy.custom]
