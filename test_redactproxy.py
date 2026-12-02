@@ -63,6 +63,27 @@ class RedactorTests(unittest.TestCase):
         self.assertNotIn("AKIAIOSFODNN7EXAMPLE", vault.restore(out))
         self.assertEqual(len(vault) + len(vault2), 0)
 
+    def test_current_platform_and_cloud_tokens_are_irreversibly_redacted(self):
+        samples = {
+            "GITHUB_PAT": "github_pat_" + "A" * 32,
+            "GITLAB_TOKEN": "glpat-" + "B" * 24,
+            "NPM_TOKEN": "npm_" + "C" * 36,
+            "PYPI_TOKEN": "pypi-" + "D" * 52,
+            "HF_TOKEN": "hf_" + "E" * 32,
+            "GOOGLE_API_KEY": "AIza" + "F" * 35,
+            "STRIPE_KEY": "sk_live_" + "G" * 24,
+            "STRIPE_WEBHOOK_SECRET": "whsec_" + "H" * 24,
+            "AWS_SECRET_ACCESS_KEY": "aws_secret_access_key=" + "I" * 40,
+        }
+        text = " ".join(samples.values())
+        out, vault = mask(text)
+        for kind, secret in samples.items():
+            with self.subTest(kind=kind):
+                self.assertIn("[REDACTED:%s]" % kind, out)
+                self.assertNotIn(secret, out)
+                self.assertNotIn(secret, vault.restore(out))
+        self.assertEqual(len(vault), 0)
+
     def test_pem_and_url_credentials(self):
         out, _ = mask("Ключ:\n" + PEM + "\nконец")
         self.assertEqual(out, "Ключ:\n[REDACTED:PRIVATE_KEY]\nконец")
