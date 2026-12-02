@@ -540,14 +540,24 @@ class Config:
             raise ValueError("UPSTREAM_URL has an invalid port") from None
         if upstream_port is not None and not 1 <= upstream_port <= 65535:
             raise ValueError("UPSTREAM_URL port is outside 1..65535")
-        if not self.host or not self.host.strip():
-            raise ValueError("LISTEN_HOST must not be empty")
-        if not isinstance(self.port, int) or not 0 <= self.port <= 65535:
+        if not isinstance(self.port, int) or isinstance(self.port, bool) or not 0 <= self.port <= 65535:
             raise ValueError("LISTEN_PORT must be in 0..65535")
-        if not math.isfinite(self.timeout) or self.timeout <= 0:
-            raise ValueError("UPSTREAM_TIMEOUT must be greater than zero")
-        if self.max_body <= 0 or self.max_response <= 0:
-            raise ValueError("body size limits must be greater than zero")
+        if (
+            not isinstance(self.timeout, (int, float))
+            or isinstance(self.timeout, bool)
+            or not math.isfinite(self.timeout)
+            or self.timeout <= 0
+        ):
+            raise ValueError("UPSTREAM_TIMEOUT must be finite and greater than zero")
+        if (
+            not isinstance(self.max_body, int)
+            or isinstance(self.max_body, bool)
+            or self.max_body <= 0
+            or not isinstance(self.max_response, int)
+            or isinstance(self.max_response, bool)
+            or self.max_response <= 0
+        ):
+            raise ValueError("body size limits must be positive integers")
         if not isinstance(self.max_concurrency, int) or isinstance(self.max_concurrency, bool) or not 1 <= self.max_concurrency <= 64:
             raise ValueError("MAX_CONCURRENCY must be in 1..64")
         if self.auth_token is not None and (
