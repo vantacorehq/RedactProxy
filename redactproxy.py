@@ -398,6 +398,8 @@ class Redactor:
 
     def __init__(self, policy: Optional[Policy] = None, extra_detectors=None) -> None:
         self.policy = policy or Policy()
+        if len(self.policy.custom) > MAX_CUSTOM_DETECTORS:
+            raise ValueError(f"at most {MAX_CUSTOM_DETECTORS} custom detectors are allowed")
         disabled = {d.upper() for d in self.policy.disabled}
         detectors = [d for d in DEFAULT_DETECTORS if d.name not in disabled]
         detectors += [build_custom(spec) for spec in self.policy.custom]
