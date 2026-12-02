@@ -738,11 +738,23 @@ class _Handler(BaseHTTPRequestHandler):
             return self._send(200, metrics.render().encode("utf-8"), "text/plain; version=0.0.4")
 
         # 4) чтение тела
-        if "chunked" in (self.headers.get("Transfer-Encoding") or "").lower():
-            return self._json(411, {"error": "chunked request bodies are not supported"})
+        transfer_encodings = self.headers.get_all("Transfer-Encoding") or []
+        content_lengths = self.headers.get_all("Content-Length") or []
+        if transfer_encodings:
+            self.close_connection = True
+            if content_lengths:
+                return self._json(400, {"error": "ambiguous request body framing"})
+            return self._json(411, {"error": "Transfer-Encoding request bodies are not supported"})
+        if len(content_lengths) > 1:
+            self.close_connection = True
+            return self._json(400, {"error": "multiple Content-Length headers"})
+        if method in ("POST", "PUT", "PATCH") and not content_lengths:
+            self.close_connection = True
+            return self._json(411, {"error": "Content-Length is required"})
         try:
-            length = int(self.headers.get("Content-Length") or 0)
+            length = int(content_lengths[0]) if content_lengths else 0
         except ValueError:
+            self.close_connection = True
             return self._json(400, {"error": "bad Content-Length"})
         if length < 0:
             return self._json(400, {"error": "bad Content-Length"})
