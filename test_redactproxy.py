@@ -150,12 +150,14 @@ class RedactorTests(unittest.TestCase):
         redactor = Redactor()
         vault = Vault()
         original = {
+            "model": "literal [EMAIL_1]",
             "first": "alice@example.com",
-            "later": "literal [EMAIL_1]",
+            "later": "literal [EMAIL_2]",
         }
         masked = redactor.redact_json(original, vault)
-        self.assertEqual(masked["first"], "[EMAIL_2]")
-        self.assertEqual(masked["later"], "literal [EMAIL_1]")
+        self.assertEqual(masked["first"], "[EMAIL_3]")
+        self.assertEqual(masked["model"], "literal [EMAIL_1]")
+        self.assertEqual(masked["later"], "literal [EMAIL_2]")
         self.assertEqual(Redactor.restore_json(masked, vault), original)
 
     def test_redact_json_skips_model_and_role(self):
