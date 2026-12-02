@@ -138,6 +138,26 @@ class RedactorTests(unittest.TestCase):
         custom = Policy(custom=[{"name": "emp_id", "pattern": r"\bEMP-\d{5}\b"}])
         self.assertEqual(mask("id EMP-12345", Redactor(custom))[0], "id [EMP_ID_1]")
 
+    def test_user_supplied_placeholder_does_not_collide_with_generated_token(self):
+        redactor = Redactor()
+        vault = Vault()
+        original = "literal [EMAIL_1] and alice@example.com"
+        masked = redactor.redact_text(original, vault)
+        self.assertEqual(masked, "literal [EMAIL_1] and [EMAIL_2]")
+        self.assertEqual(vault.restore(masked), original)
+
+    def test_json_reserves_tokens_across_all_values_before_redacting(self):
+        redactor = Redactor()
+        vault = Vault()
+        original = {
+            "first": "alice@example.com",
+            "later": "literal [EMAIL_1]",
+        }
+        masked = redactor.redact_json(original, vault)
+        self.assertEqual(masked["first"], "[EMAIL_2]")
+        self.assertEqual(masked["later"], "literal [EMAIL_1]")
+        self.assertEqual(Redactor.restore_json(masked, vault), original)
+
     def test_redact_json_skips_model_and_role(self):
         obj = {"model": "m@x.io", "role": "r@x.io", "content": "c@x.io"}
         out = Redactor().redact_json(obj, Vault(), [])
