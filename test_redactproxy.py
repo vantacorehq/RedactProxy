@@ -252,6 +252,12 @@ class ConfigSecurityTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             Config(auth_token="short")
 
+    def test_concurrency_limit_is_validated(self):
+        with self.assertRaises(ValueError):
+            Config(max_concurrency=0)
+        with self.assertRaises(ValueError):
+            Config(max_concurrency=65)
+
     def test_public_listener_requires_proxy_authentication(self):
         self.assertTrue(_is_loopback_host("127.0.0.1"))
         self.assertTrue(_is_loopback_host("::1"))
@@ -293,6 +299,19 @@ class ProxyTests(ProxyHarness, unittest.TestCase):
         status, body = _call(self.base, "/_health", method="GET")
         self.assertEqual((status, json.loads(body)), (200, {"status": "ok"}))
 
+
+    def test_saturated_server_returns_503_without_spawning_more_workers(self):
+        acquired = []
+        try:
+            for _ in range(self.proxy.cfg.max_concurrency):
+                acquired.append(self.proxy._request_slots.acquire(blocking=False))
+            self.assertTrue(all(acquired))
+            status, _ = _call(self.base, "/_health", method="GET")
+            self.assertEqual(status, 503)
+        finally:
+            for was_acquired in acquired:
+                if was_acquired:
+                    self.proxy._request_slots.release()
 
     def test_upstream_redirect_is_returned_not_followed(self):
         connection = http.client.HTTPConnection(*self.proxy.server_address, timeout=10)
