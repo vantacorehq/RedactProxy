@@ -136,6 +136,16 @@ class RedactorTests(unittest.TestCase):
         out = Redactor().redact_json(obj, Vault(), [])
         self.assertEqual(out, {"model": "m@x.io", "role": "r@x.io", "content": "[EMAIL_1]"})
 
+    def test_redact_json_does_not_skip_user_id_values(self):
+        out = Redactor().redact_json({"id": "alice@example.com"}, Vault(), [])
+        self.assertEqual(out, {"id": "[EMAIL_1]"})
+
+    def test_custom_detector_names_and_groups_are_validated(self):
+        with self.assertRaises(ValueError):
+            Redactor(Policy(custom=[{"name": "bad-name", "pattern": r"\\d+"}]))
+        with self.assertRaises(ValueError):
+            Redactor(Policy(custom=[{"name": "TOO_LONG", "pattern": r"\\d+", "group": 1}]))
+
     def test_stream_unmasker(self):
         vault = Vault()
         vault.token_for("EMAIL", "a@b.com")
