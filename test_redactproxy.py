@@ -154,6 +154,8 @@ class RedactorTests(unittest.TestCase):
                 Redactor(Policy(custom=[{"name": "UNSAFE", "pattern": pattern}]))
         with self.assertRaises(ValueError):
             Redactor(Policy(custom=[{"name": "TOO_LONG", "pattern": "a" * 257}]))
+        with self.assertRaises(ValueError):
+            Redactor(Policy(custom=[{"name": "BROKEN", "pattern": "("}]))
 
         with tempfile.TemporaryDirectory() as directory:
             path = os.path.join(directory, "policy.json")
