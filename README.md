@@ -53,11 +53,12 @@ Command-line flags take priority over environment variables.
 | `UPSTREAM_TIMEOUT` | n/a | `120` | upstream timeout, seconds |
 | `MAX_BODY_MB` | n/a | `10` | maximum request body size |
 | `MAX_RESPONSE_MB` | n/a | `50` | maximum upstream response size, including SSE streams |
+| `MAX_CONCURRENCY` | n/a | `32` | maximum simultaneous requests (`1`–`64`); excess requests receive `503` |
 | `POLICY_FILE` | `--policy` | n/a | path to policy.json |
 | `PROXY_TOKEN` | `--token` | n/a | access token for the proxy |
 | `LOG_LEVEL` | n/a | `INFO` | logging level |
 
-`PROXY_TOKEN` must contain at least 32 non-whitespace characters. The proxy refuses to start on a non-loopback address without `PROXY_TOKEN`. Upstream URLs must use HTTP(S) and cannot contain credentials, queries, or fragments. Responses are capped by `MAX_RESPONSE_MB` to bound memory use.
+`PROXY_TOKEN` must contain at least 32 non-whitespace characters. The proxy refuses to start on a non-loopback address without `PROXY_TOKEN`. Upstream URLs must use HTTP(S) and cannot contain credentials, queries, or fragments. Responses are capped by `MAX_RESPONSE_MB` to bound memory use. Concurrent requests are capped by `MAX_CONCURRENCY`; overload is rejected with `503` instead of spawning unbounded handler threads. CLI overrides are validated again before the server starts.
 
 ## Service endpoints
 
@@ -69,7 +70,7 @@ All other paths are forwarded upstream. Proxy status codes: 401 invalid token, 4
 
 ## Detectors
 
-18 built in: `PRIVATE_KEY`, `AWS_KEY`, `GITHUB_TOKEN`, `API_KEY`, `SLACK_TOKEN`, `JWT`, `BEARER_TOKEN`, `URL_CREDENTIALS`, `SECRET` (all `redact`), `CREDIT_CARD` (Luhn), `IBAN` (mod-97), `INN`, `SNILS` (checksums), `PASSPORT_RU`, `SSN`, `EMAIL`, `PHONE`, `IP_ADDRESS` (all `mask`). List with priorities: `python tools.py list`.
+27 built in: `PRIVATE_KEY`, `AWS_KEY`, `GITHUB_TOKEN`, `GITHUB_PAT`, `GITLAB_TOKEN`, `NPM_TOKEN`, `PYPI_TOKEN`, `HF_TOKEN`, `GOOGLE_API_KEY`, `STRIPE_KEY`, `STRIPE_WEBHOOK_SECRET`, `AWS_SECRET_ACCESS_KEY`, `API_KEY`, `SLACK_TOKEN`, `JWT`, `BEARER_TOKEN`, `URL_CREDENTIALS`, `SECRET` (all `redact`), `CREDIT_CARD` (Luhn), `IBAN` (mod-97), `INN`, `SNILS` (checksums), `PASSPORT_RU`, `SSN`, `EMAIL`, `PHONE`, `IP_ADDRESS` (all `mask`). List with priorities: `python tools.py list`.
 
 When matches overlap, the detector with the lower priority number wins, then the longer match.
 
