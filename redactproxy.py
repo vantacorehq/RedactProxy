@@ -940,17 +940,18 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     try:
         if args.command == "serve":
-            cfg = Config.from_env()
-            if args.upstream:
-                cfg.upstream = args.upstream
-            if args.host:
-                cfg.host = args.host
-            if args.port is not None:
-                cfg.port = args.port
-            if args.policy:
-                cfg.policy_file = args.policy
-            if args.token:
-                cfg.auth_token = args.token
+            env_cfg = Config.from_env()
+            cfg = Config(
+                upstream=args.upstream or env_cfg.upstream,
+                host=args.host or env_cfg.host,
+                port=args.port if args.port is not None else env_cfg.port,
+                timeout=env_cfg.timeout,
+                max_body=env_cfg.max_body,
+                max_response=env_cfg.max_response,
+                max_concurrency=env_cfg.max_concurrency,
+                policy_file=args.policy or env_cfg.policy_file,
+                auth_token=args.token if args.token is not None else env_cfg.auth_token,
+            )
             serve(cfg)
             return 0
 
