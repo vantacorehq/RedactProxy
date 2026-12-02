@@ -29,7 +29,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Callable, Dict, Iterator, List, Optional
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 log = logging.getLogger("redactproxy")
 
