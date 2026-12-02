@@ -807,6 +807,7 @@ class _Handler(BaseHTTPRequestHandler):
             return self._json(413, {"error": "request body too large"})
         body = self.rfile.read(length) if length else b""
         if len(body) != length:
+            self.close_connection = True
             return self._json(400, {"error": "incomplete request body"})
 
         # 5) dry-run
