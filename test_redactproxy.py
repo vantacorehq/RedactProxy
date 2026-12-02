@@ -66,6 +66,13 @@ class RedactorTests(unittest.TestCase):
         bad = "Карта 1234 5678 9012 3456."
         self.assertEqual(mask(bad)[0], bad)  # не проходит Luhn
 
+    def test_ipv4_loopback_and_unspecified_ranges_are_left_untouched(self):
+        for address in ("0.0.0.0", "127.0.0.1", "127.0.0.2", "127.255.255.254"):
+            with self.subTest(address=address):
+                self.assertEqual(mask(address)[0], address)
+        out, _ = mask("public documentation address 192.0.2.10")
+        self.assertIn("[IP_ADDRESS_1]", out)
+
     def test_ipv6_addresses_are_masked_and_round_trip(self):
         text = "connect to 2001:db8::1 and leave ::1 local"
         out, vault = mask(text)
