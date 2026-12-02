@@ -762,17 +762,22 @@ class _Handler(BaseHTTPRequestHandler):
 
         # 1) health без авторизации
         if method == "GET" and route == "/_health":
+            # Health is a bodyless endpoint. Close so ignored request bytes
+            # can never be parsed as a second request on this connection.
+            self.close_connection = True
             return self._json(200, {"status": "ok"})
 
         # 2) авторизация
         if cfg.auth_token:
             got = self.headers.get(AUTH_HEADER, "")
             if not hmac.compare_digest(got.encode("utf-8"), cfg.auth_token.encode("utf-8")):
+                self.close_connection = True
                 metrics.inc("unauthorized_total")
                 return self._json(401, {"error": "unauthorized"})
 
         # 3) метрики
         if method == "GET" and route == "/_metrics":
+            self.close_connection = True
             return self._send(200, metrics.render().encode("utf-8"), "text/plain; version=0.0.4")
 
         # 4) чтение тела
@@ -786,7 +791,7 @@ class _Handler(BaseHTTPRequestHandler):
         if len(content_lengths) > 1:
             self.close_connection = True
             return self._json(400, {"error": "multiple Content-Length headers"})
-        if method in ("POST", "PUT", "PATCH") and not content_lengths:
+        if method not in ("GET", "HEAD", "OPTIONS") and not content_lengths:
             self.close_connection = True
             return self._json(411, {"error": "Content-Length is required"})
         try:
@@ -795,8 +800,10 @@ class _Handler(BaseHTTPRequestHandler):
             self.close_connection = True
             return self._json(400, {"error": "bad Content-Length"})
         if length < 0:
+            self.close_connection = True
             return self._json(400, {"error": "bad Content-Length"})
         if length > cfg.max_body:
+            self.close_connection = True
             return self._json(413, {"error": "request body too large"})
         body = self.rfile.read(length) if length else b""
         if len(body) != length:
