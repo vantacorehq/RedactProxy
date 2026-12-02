@@ -287,6 +287,22 @@ class ConfigSecurityTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             Config(max_response=0)
         with self.assertRaises(ValueError):
+            Config(timeout=float("nan"))
+        with self.assertRaises(ValueError):
+            Config(timeout=float("inf"))
+        with self.assertRaises(ValueError):
+            Config(timeout=True)
+        with self.assertRaises(ValueError):
+            Config(max_body=1.5)
+        with self.assertRaises(ValueError):
+            Config(max_response=True)
+        with self.assertRaises(ValueError):
+            Config(port=True)
+        with self.assertRaises(ValueError):
+            Config(upstream=None)
+        with self.assertRaises(ValueError):
+            Config(host=1)
+        with self.assertRaises(ValueError):
             Config(auth_token="short")
 
     def test_cli_upstream_override_is_revalidated(self):
