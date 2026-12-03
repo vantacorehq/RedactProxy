@@ -240,6 +240,18 @@ class _UpstreamHandler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
+    def do_HEAD(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain")
+        self.send_header("Content-Length", "4")
+        self.end_headers()
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.send_header("Allow", "GET, HEAD, OPTIONS, POST")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def do_POST(self):
         raw = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         self.server.received.append(raw.decode("utf-8"))
@@ -408,6 +420,15 @@ class ProxyTests(ProxyHarness, unittest.TestCase):
         status, body = _call(self.base, "/_health", method="GET")
         self.assertEqual((status, json.loads(body)), (200, {"status": "ok"}))
 
+
+    def test_head_and_options_are_forwarded(self):
+        status, body = _call(self.base, "/head", method="HEAD")
+        self.assertEqual(status, 200)
+        self.assertEqual(body, b"")
+
+        status, body = _call(self.base, "/options", method="OPTIONS")
+        self.assertEqual(status, 204)
+        self.assertEqual(body, b"")
 
     def test_saturated_server_returns_503_without_spawning_more_workers(self):
         acquired = []
