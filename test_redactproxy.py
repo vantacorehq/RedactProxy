@@ -122,7 +122,7 @@ class RedactorTests(unittest.TestCase):
         out, _ = mask("Ключ:\n" + PEM + "\nконец")
         self.assertEqual(out, "Ключ:\n[REDACTED:PRIVATE_KEY]\nконец")
         out, _ = mask("postgres://admin:s3cretPass@db:5432/x")
-        self.assertEqual(out, "postgres://admin:[REDACTED:URL_CREDENTIALS]@db:5432/x")
+        self.assertEqual(out, "postgres://[REDACTED:URL_CREDENTIALS]@db:5432/x")
 
     def test_block_raises(self):
         redactor = Redactor(Policy(actions={"EMAIL": "block"}))
