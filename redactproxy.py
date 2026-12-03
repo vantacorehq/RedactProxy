@@ -804,7 +804,7 @@ class _Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args) -> None:  # штатный access-лог отключён
         pass
 
-    do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = lambda self: self._handle()
+    do_GET = do_HEAD = do_OPTIONS = do_POST = do_PUT = do_PATCH = do_DELETE = lambda self: self._handle()
 
     # --- вспомогательные ответы ---
     def _send(self, status: int, body: bytes, ctype: str = "application/json") -> None:
@@ -946,6 +946,17 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             status = resp.getcode()
             rheaders = resp.headers
+            if method == "HEAD":
+                raw_length = rheaders.get("Content-Length")
+                try:
+                    head_length = int(raw_length) if raw_length is not None else None
+                    if head_length is not None and head_length < 0:
+                        head_length = None
+                except ValueError:
+                    head_length = None
+                self._relay_head(status, rheaders, head_length)
+                return
+
             base = (rheaders.get("Content-Type", "") or "").split(";")[0].strip().lower()
             can_unmask = redactor.policy.unmask_responses and len(vault) > 0
 
