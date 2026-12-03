@@ -183,7 +183,7 @@ DEFAULT_DETECTORS: List[Detector] = [
     Detector("BEARER_TOKEN", re.compile(r"\bbearer\s+([A-Za-z0-9._~+/=-]{16,})", re.I),
              group=1, priority=7, default_action="redact"),
     Detector("URL_CREDENTIALS",
-             re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s:/@]+:([^\s@/]+)@", re.I),
+             re.compile(r"\b[a-z][a-z0-9+.-]*://([^\s:/@]+:[^\s@/]+)@", re.I),
              group=1, priority=8, default_action="redact"),
     Detector("SECRET",
              re.compile(r"\b(?:password|passwd|pwd|secret|api[_-]?key|access[_-]?token|token|пароль)"
