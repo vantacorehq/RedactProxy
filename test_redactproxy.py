@@ -14,7 +14,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from redactproxy import (BlockedError, Config, Detector, Finding, Policy, ProxyServer,
-                         Redactor, StreamUnmasker, Vault, main, serve, _is_loopback_host)
+                         Redactor, StreamUnmasker, Vault, main, serve, _is_loopback_host, _slots)
 
 PEM = ("-----BEGIN RSA PRIVATE KEY-----\n"
        "MIIEowIBAAKCAQEAu1SU1LfVLPHCozMxH2Mo4lgOEePzNm0tRgeLezV6ffAt0gun\n"
@@ -26,6 +26,29 @@ def mask(text, redactor=None):
     vault = Vault()
     out = (redactor or Redactor()).redact_text(text, vault, [])
     return out, vault
+
+
+class StreamSlotValidationTests(unittest.TestCase):
+    def test_untrusted_stream_indexes_must_be_nonnegative_integers(self):
+        for index in ([], {}, True, -1, "0"):
+            with self.subTest(index=index):
+                event = {
+                    "type": "content_block_delta",
+                    "index": index,
+                    "delta": {"text": "chunk"},
+                }
+                self.assertEqual(_slots(event), [])
+
+                event = {
+                    "choices": [{"index": index, "delta": {"content": "chunk"}}]
+                }
+                self.assertEqual(_slots(event), [])
+
+    def test_valid_stream_indexes_are_preserved(self):
+        anthropic = {"type": "content_block_delta", "index": 2, "delta": {"text": "x"}}
+        openai = {"choices": [{"index": 3, "delta": {"content": "y"}}]}
+        self.assertEqual(_slots(anthropic)[0][0], ("a", 2))
+        self.assertEqual(_slots(openai)[0][0], ("c", 3))
 
 
 class PolicyValidationTests(unittest.TestCase):
