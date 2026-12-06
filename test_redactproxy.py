@@ -453,6 +453,30 @@ class ProxyTests(ProxyHarness, unittest.TestCase):
         self.assertEqual(status, 204)
         self.assertEqual(body, b"")
 
+    def test_relayed_responses_have_exactly_one_content_length(self):
+        connection = http.client.HTTPConnection(*self.proxy.server_address, timeout=10)
+        connection.request("HEAD", "/head")
+        response = connection.getresponse()
+        self.assertEqual(response.status, 200)
+        self.assertEqual(response.headers.get_all("Content-Length"), ["4"])
+        response.read()
+        connection.close()
+
+        connection = http.client.HTTPConnection(*self.proxy.server_address, timeout=10)
+        payload = json.dumps(_chat("hello")).encode("utf-8")
+        connection.request(
+            "POST",
+            "/v1/chat/completions",
+            body=payload,
+            headers={"Content-Type": "application/json"},
+        )
+        response = connection.getresponse()
+        self.assertEqual(response.status, 200)
+        lengths = response.headers.get_all("Content-Length")
+        self.assertEqual(len(lengths), 1)
+        self.assertEqual(int(lengths[0]), len(response.read()))
+        connection.close()
+
     def test_saturated_server_returns_503_without_spawning_more_workers(self):
         acquired = []
         try:
