@@ -831,7 +831,10 @@ class _Handler(BaseHTTPRequestHandler):
     def _relay_head(self, status: int, headers, length: Optional[int]) -> None:
         self.send_response(status)
         for k, v in headers.items():
-            if k.lower() in HOP or k.lower() in ("server", "date"):
+            # Content-Length is recomputed after optional response
+            # unmasking. Forwarding the upstream value as well would emit
+            # duplicate Content-Length headers and create ambiguous framing.
+            if k.lower() in HOP or k.lower() in ("server", "date", "content-length"):
                 continue
             self.send_header(k, v)
         if length is not None:
