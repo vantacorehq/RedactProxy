@@ -638,26 +638,36 @@ class Config:
 
 
 def _slots(obj) -> list:
-    """Находит текстовые дельты в событии: список (слот, контейнер, ключ).
-
-    OpenAI: choices[i].delta.content -> слот ("c", index);
-    Anthropic: content_block_delta -> delta.text -> слот ("a", index).
-    """
+    """Находит текстовые дельты с безопасными целочисленными индексами."""
     out = []
     if not isinstance(obj, dict):
         return out
     if obj.get("type") == "content_block_delta":
         delta = obj.get("delta")
-        if isinstance(delta, dict) and isinstance(delta.get("text"), str):
-            out.append((("a", obj.get("index", 0)), delta, "text"))
+        index = obj.get("index", 0)
+        if (
+            isinstance(delta, dict)
+            and isinstance(delta.get("text"), str)
+            and isinstance(index, int)
+            and not isinstance(index, bool)
+            and index >= 0
+        ):
+            out.append((("a", index), delta, "text"))
     choices = obj.get("choices")
     if isinstance(choices, list):
         for i, ch in enumerate(choices):
             if not isinstance(ch, dict):
                 continue
             delta = ch.get("delta")
-            if isinstance(delta, dict) and isinstance(delta.get("content"), str):
-                out.append((("c", ch.get("index", i)), delta, "content"))
+            index = ch.get("index", i)
+            if (
+                isinstance(delta, dict)
+                and isinstance(delta.get("content"), str)
+                and isinstance(index, int)
+                and not isinstance(index, bool)
+                and index >= 0
+            ):
+                out.append((("c", index), delta, "content"))
     return out
 
 
