@@ -520,10 +520,13 @@ class Redactor:
         if ctype.endswith("json"):
             try:
                 obj = json.loads(body.decode("utf-8"))
-            except ValueError:
-                raise ValueError("invalid JSON body") from None  # без текста исходной ошибки
-            obj = self.redact_json(obj, vault, findings)
-            return json.dumps(obj, ensure_ascii=False).encode("utf-8"), findings
+                obj = self.redact_json(obj, vault, findings)
+                encoded = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+            except (ValueError, RecursionError):
+                # Deeply nested JSON must fail closed with a controlled response;
+                # never leak parser/redactor internals or leave a worker hanging.
+                raise ValueError("invalid JSON body") from None
+            return encoded, findings
         if ctype.startswith("text/"):
             try:
                 text = body.decode("utf-8")
@@ -906,7 +909,7 @@ class _Handler(BaseHTTPRequestHandler):
                 text = data["text"]
                 if not isinstance(text, str):
                     raise ValueError("text must be a string")
-            except (ValueError, KeyError, TypeError):
+            except (ValueError, KeyError, TypeError, RecursionError):
                 return self._json(400, {"error": "expected JSON {\"text\": \"...\"}"})
             findings: List[Finding] = []
             try:
