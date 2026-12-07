@@ -147,6 +147,17 @@ class RedactorTests(unittest.TestCase):
         out, _ = mask("postgres://admin:s3cretPass@db:5432/x")
         self.assertEqual(out, "postgres://[REDACTED:URL_CREDENTIALS]@db:5432/x")
 
+    def test_allow_rule_cannot_suppress_an_overlapping_sensitive_detector(self):
+        allow = Detector(
+            "CARD_PREFIX_ALLOW",
+            re.compile(r"4111"),
+            priority=1,
+            default_action="allow",
+        )
+        redactor = Redactor(extra_detectors=[allow])
+        out, _ = mask("card 4111 1111 1111 1111", redactor)
+        self.assertEqual(out, "card [CREDIT_CARD_1]")
+
     def test_block_raises(self):
         redactor = Redactor(Policy(actions={"EMAIL": "block"}))
         with self.assertRaises(BlockedError) as ctx:
