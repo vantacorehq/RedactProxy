@@ -910,14 +910,15 @@ class _Handler(BaseHTTPRequestHandler):
         if method not in ("GET", "HEAD", "OPTIONS") and not content_lengths:
             self.close_connection = True
             return self._json(411, {"error": "Content-Length is required"})
-        try:
-            length = int(content_lengths[0]) if content_lengths else 0
-        except ValueError:
+        raw_length = content_lengths[0].strip(" \\t") if content_lengths else "0"
+        if not raw_length or not raw_length.isascii() or not raw_length.isdecimal():
             self.close_connection = True
             return self._json(400, {"error": "bad Content-Length"})
-        if length < 0:
+        normalized_length = raw_length.lstrip("0") or "0"
+        if len(normalized_length) > len(str(cfg.max_body)):
             self.close_connection = True
-            return self._json(400, {"error": "bad Content-Length"})
+            return self._json(413, {"error": "request body too large"})
+        length = int(normalized_length)
         if length > cfg.max_body:
             self.close_connection = True
             return self._json(413, {"error": "request body too large"})
