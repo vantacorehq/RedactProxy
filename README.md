@@ -33,7 +33,7 @@ Each detector match receives one of four policy actions:
 - **block** — reject the request with HTTP 422; nothing is sent upstream.
 - **allow** — pass the value through unchanged.
 
-Dictionary keys and the `model`, `role`, `type`, and `id` fields are not scanned. Overlapping matches are resolved by lower priority number, then by longer match.
+Dictionary keys are preserved. Protocol metadata values in `model`, `role`, `type`, `object`, `stop_reason`, and `finish_reason` are skipped; other values, including `id`, are scanned. Overlapping matches are resolved by lower priority number, then by longer match.
 
 ## Run
 
