@@ -757,7 +757,9 @@ def sse_unmask(resp, vault: Vault) -> Iterator[bytes]:
             continue
         try:
             ev = json.loads(payload.decode("utf-8"))
-        except ValueError:
+        except (ValueError, RecursionError):
+            # Malformed or excessively nested upstream events are forwarded
+            # unchanged; they must not crash the streaming worker.
             yield from held
             held = []
             yield line
@@ -1030,8 +1032,10 @@ class _Handler(BaseHTTPRequestHandler):
                         obj = json.loads(data.decode("utf-8"))
                         data = json.dumps(Redactor.restore_json(obj, vault),
                                           ensure_ascii=False).encode("utf-8")
-                    except ValueError:
-                        pass  # не JSON — отдаём как есть
+                    except (ValueError, RecursionError):
+                        # Preserve upstream bytes if parsing or recursive
+                        # token restoration exceeds Python's nesting limit.
+                        pass
                 elif base.startswith("text/"):
                     try:
                         data = vault.restore(data.decode("utf-8")).encode("utf-8")
