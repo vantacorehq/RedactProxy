@@ -1,19 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-label="REDACTPROXY">
-  <defs>
-    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#18202b" stroke-width="1"/>
-    </pattern>
-    <linearGradient id="title" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#fb7185"/>
-      <stop offset="1" stop-color="#f4f7fb"/>
-    </linearGradient>
-  </defs>
-  <rect width="1200" height="320" fill="#07090d"/>
-  <rect width="1200" height="320" fill="url(#grid)"/>
-  <rect width="8" height="320" fill="#fb7185"/>
-  <circle cx="1110" cy="64" r="46" fill="none" stroke="#fb7185" stroke-opacity="0.35" stroke-width="2"/>
-  <circle cx="1110" cy="64" r="8" fill="#fb7185"/>
-  <text x="48" y="78" fill="#fb7185" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="14" letter-spacing="3">PYTHON  ·  STANDARD LIBRARY  ·  FAIL CLOSED</text>
-  <text x="46" y="168" fill="url(#title)" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="64" font-weight="700">REDACTPROXY</text>
-  <text x="48" y="224" fill="#93a0b0" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="20">Mask PII before the model sees it. Restore the real values after.</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="500" viewBox="0 0 1600 500" role="img" aria-labelledby="t d">
+<title id="t">RedactProxy — privacy boundary for model traffic</title><desc id="d">A layered inspection gateway separates private source data from a model-facing sanitized stream, with reversible token mapping shown as a precision data-flow schematic.</desc>
+<defs>
+ <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#07090d"/><stop offset=".55" stop-color="#11151b"/><stop offset="1" stop-color="#080a0e"/></linearGradient>
+ <linearGradient id="edge" x2="1"><stop stop-color="#7f343d"/><stop offset=".5" stop-color="#d58b82"/><stop offset="1" stop-color="#74404a"/></linearGradient>
+ <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#b7c0ca" stroke-opacity=".055"/></pattern>
+ <filter id="soft"><feGaussianBlur stdDeviation="24"/></filter>
+</defs>
+<rect width="1600" height="500" fill="url(#bg)"/><rect width="1600" height="500" fill="url(#grid)"/>
+<ellipse cx="1200" cy="250" rx="350" ry="210" fill="#9d4652" opacity=".10" filter="url(#soft)"/>
+<path d="M64 42H1536M64 458H1536" stroke="#59616d" stroke-opacity=".45"/>
+<g fill="#b7a8a8" font-family="monospace" font-size="12" letter-spacing="3"><text x="78" y="78">VANTACORE SYSTEMS / PRIVACY INFRASTRUCTURE</text><text x="1522" y="78" text-anchor="end">PYTHON  ·  ZERO RUNTIME DEPENDENCIES</text></g>
+<text x="76" y="218" fill="#f2eee9" font-family="Arial,sans-serif" font-size="82" font-weight="700" letter-spacing="-3">REDACTPROXY</text>
+<text x="82" y="267" fill="#aeb5bf" font-family="monospace" font-size="17" letter-spacing="1.5">A PRIVACY BOUNDARY FOR MODEL TRAFFIC</text>
+<path d="M82 302H610" stroke="url(#edge)" stroke-width="2"/>
+<g fill="#8f9aa7" font-family="monospace" font-size="11" letter-spacing="2"><text x="82" y="337">DETECT</text><text x="205" y="337">TOKENIZE</text><text x="360" y="337">FORWARD</text><text x="505" y="337">RESTORE</text></g>
+<g transform="translate(770 108)">
+ <path d="M0 92H164M164 92L198 92M402 92H438M438 92H560" fill="none" stroke="#64707d" stroke-width="2"/>
+ <path d="M155 84L167 92L155 100M550 84L562 92L550 100" fill="none" stroke="#9da7b2" stroke-width="2"/>
+ <rect x="0" y="45" width="164" height="94" fill="#171c23" stroke="#a45a63"/>
+ <rect x="198" y="20" width="204" height="144" fill="#1a1c20" stroke="#d18b83" stroke-width="1.5"/>
+ <rect x="438" y="45" width="122" height="94" fill="#171c23" stroke="#748493"/>
+ <g fill="#e2d8d3" font-family="monospace" font-size="12" text-anchor="middle"><text x="82" y="78">SOURCE</text><text x="82" y="101" fill="#9da7b2">PRIVATE</text><text x="300" y="58">POLICY GATE</text><text x="300" y="91" fill="#dca29b">PII / SECRET</text><text x="300" y="113" fill="#dca29b">DETECTION</text><text x="300" y="136" fill="#9da7b2">MASK · REDACT · BLOCK</text><text x="499" y="78">MODEL</text><text x="499" y="101" fill="#9da7b2">SAFE INPUT</text></g>
+ <path d="M20 180H540" stroke="#59616d" stroke-dasharray="3 8"/>
+ <g fill="#9ca7b3" font-family="monospace" font-size="10" letter-spacing="1.5"><text x="0" y="205">REVERSIBLE TOKEN MAP</text><text x="270" y="205" text-anchor="middle">STREAM-AWARE RESTORATION</text><text x="540" y="205" text-anchor="end">FAIL-CLOSED ROUTING</text></g>
+ <g fill="none" stroke="#b46a70"><path d="M82 139V180M300 164V180M499 139V180"/></g>
+</g>
+<text x="82" y="426" fill="#697581" font-family="monospace" font-size="10" letter-spacing="2">JSON  /  SERVER-SENT EVENTS  /  OPENAI-COMPATIBLE + ANTHROPIC</text>
 </svg>
