@@ -510,6 +510,32 @@ class ProxyTests(ProxyHarness, unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertEqual(self.up.received, [])  # апстрим ничего не получил
 
+    def test_deeply_nested_json_is_rejected_without_forwarding(self):
+        raw = b'{"nested":' * 1200 + b'"person@example.com"' + b'}' * 1200
+        status, body = _call(
+            self.base,
+            "/v1/chat/completions",
+            raw=raw,
+            headers={"Content-Type": "application/json"},
+        )
+        self.assertEqual(status, 400)
+        self.assertEqual(json.loads(body), {"error": "invalid body (fail-closed)"})
+        self.assertEqual(self.up.received, [])
+
+    def test_deeply_nested_dry_run_json_returns_controlled_error(self):
+        raw = b'{"text":' + b'[' * 1200 + b'"person@example.com"' + b']' * 1200 + b'}'
+        status, body = _call(
+            self.base,
+            "/_redact",
+            raw=raw,
+            headers={"Content-Type": "application/json"},
+        )
+        self.assertEqual(status, 400)
+        self.assertEqual(
+            json.loads(body),
+            {"error": 'expected JSON {"text": "..."}'},
+        )
+
     def test_oversized_request_body_closes_connection(self):
         self.proxy.cfg.max_body = 8
         connection = http.client.HTTPConnection(*self.proxy.server_address, timeout=10)
