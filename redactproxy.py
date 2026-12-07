@@ -18,6 +18,7 @@ import logging
 import math
 import os
 import re
+import socket
 import sys
 import threading
 import urllib.error
@@ -1066,13 +1067,22 @@ class ProxyServer(ThreadingHTTPServer):
     def process_request(self, request, client_address) -> None:
         if not self._request_slots.acquire(blocking=False):
             try:
+                # A close with unread request bytes can become an RST on
+                # Windows, hiding the 503 from the client. Half-close after
+                # the response, then drain the peer's remaining bytes for a
+                # short bounded interval before releasing the socket.
+                request.settimeout(0.25)
                 request.sendall(
                     b"HTTP/1.1 503 Service Unavailable\r\n"
                     b"Connection: close\r\nContent-Length: 0\r\n\r\n"
                 )
+                request.shutdown(socket.SHUT_WR)
+                while request.recv(4096):
+                    pass
             except OSError:
                 pass
-            self.shutdown_request(request)
+            finally:
+                self.shutdown_request(request)
             return
         try:
             super().process_request(request, client_address)
