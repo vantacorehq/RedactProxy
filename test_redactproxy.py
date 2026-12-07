@@ -634,6 +634,30 @@ class ProxyTests(ProxyHarness, unittest.TestCase):
         connection.close()
         self.assertEqual(self.up.received, [])
 
+    def test_content_length_requires_ascii_decimal_digits(self):
+        for value in ("+2", "-1", "2_0", "٢", ""):
+            with self.subTest(content_length=value):
+                connection = http.client.HTTPConnection(*self.proxy.server_address, timeout=10)
+                connection.putrequest("POST", "/v1/chat/completions")
+                connection.putheader("Content-Length", value)
+                connection.endheaders()
+                response = connection.getresponse()
+                self.assertEqual(response.status, 400)
+                self.assertEqual(response.getheader("Connection"), "close")
+                response.read()
+                connection.close()
+        self.assertEqual(self.up.received, [])
+
+    def test_content_length_with_leading_zeroes_is_bounded_without_integer_overflow(self):
+        connection = http.client.HTTPConnection(*self.proxy.server_address, timeout=10)
+        connection.putrequest("POST", "/v1/chat/completions")
+        connection.putheader("Content-Length", "0" * 5000 + "1")
+        connection.endheaders()
+        response = connection.getresponse()
+        self.assertEqual(response.status, 200)
+        response.read()
+        connection.close()
+
 
 
 class ResponseLimitTests(ProxyHarness, unittest.TestCase):
