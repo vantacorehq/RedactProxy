@@ -926,7 +926,7 @@ class _Handler(BaseHTTPRequestHandler):
             new_body, findings = redactor.redact_body(body, self.headers.get("Content-Type", ""), vault)
         except BlockedError as exc:
             metrics.inc("blocked_total")
-            log.warning("BLOCKED %s %s kinds=%s", method, route, exc.kinds)
+            log.warning("BLOCKED method=%s kinds=%s", method, exc.kinds)
             return self._json(422, {"error": {"type": "redaction_blocked", "message": str(exc),
                                               "kinds": exc.kinds}})
         except UnsupportedBody:
@@ -939,7 +939,7 @@ class _Handler(BaseHTTPRequestHandler):
         # 7) метрики и лог: только типы и счётчики
         counts = Counter(f.kind for f in findings)
         metrics.add_findings(counts)
-        log.info("%s %s redacted=%s", method, route, dict(sorted(counts.items())))
+        log.info("%s redacted=%s", method, dict(sorted(counts.items())))
 
         # 8) пересылка апстриму
         url = cfg.upstream.rstrip("/") + self.path
@@ -955,7 +955,7 @@ class _Handler(BaseHTTPRequestHandler):
             resp = err  # ответ апстрима с кодом ошибки отдаём клиенту как есть
         except Exception as exc:  # noqa: BLE001 — логируем только тип ошибки
             metrics.inc("upstream_errors_total")
-            log.error("upstream error %s %s: %s", method, route, type(exc).__name__)
+            log.error("upstream error method=%s: %s", method, type(exc).__name__)
             return self._json(502, {"error": "upstream unavailable"})
 
         # 9) ответ клиенту
@@ -1079,7 +1079,7 @@ def serve(cfg: Config) -> None:
     if not cfg.auth_token and not _is_loopback_host(cfg.host):
         raise ValueError("PROXY_TOKEN is required when listening on a non-loopback address")
     server = ProxyServer((cfg.host, cfg.port), cfg, redactor)
-    log.info("listening on http://%s:%d -> %s", cfg.host, server.server_address[1], cfg.upstream)
+    log.info("listening on http://%s:%d", cfg.host, server.server_address[1])
     try:
         server.serve_forever()
     except KeyboardInterrupt:
