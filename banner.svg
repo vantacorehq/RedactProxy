@@ -1,29 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="500" viewBox="0 0 1600 500" role="img" aria-labelledby="t d">
-<title id="t">RedactProxy — privacy boundary for model traffic</title><desc id="d">A layered inspection gateway separates private source data from a model-facing sanitized stream, with reversible token mapping shown as a precision data-flow schematic.</desc>
-<defs>
- <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#07090d"/><stop offset=".55" stop-color="#11151b"/><stop offset="1" stop-color="#080a0e"/></linearGradient>
- <linearGradient id="edge" x2="1"><stop stop-color="#7f343d"/><stop offset=".5" stop-color="#d58b82"/><stop offset="1" stop-color="#74404a"/></linearGradient>
- <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#b7c0ca" stroke-opacity=".055"/></pattern>
- <filter id="soft"><feGaussianBlur stdDeviation="24"/></filter>
-</defs>
-<rect width="1600" height="500" fill="url(#bg)"/><rect width="1600" height="500" fill="url(#grid)"/>
-<ellipse cx="1200" cy="250" rx="350" ry="210" fill="#9d4652" opacity=".10" filter="url(#soft)"/>
-<path d="M64 42H1536M64 458H1536" stroke="#59616d" stroke-opacity=".45"/>
-<g fill="#b7a8a8" font-family="monospace" font-size="12" letter-spacing="3"><text x="78" y="78">VANTACORE SYSTEMS / PRIVACY INFRASTRUCTURE</text><text x="1522" y="78" text-anchor="end">PYTHON  ·  ZERO RUNTIME DEPENDENCIES</text></g>
-<text x="76" y="218" fill="#f2eee9" font-family="Arial,sans-serif" font-size="82" font-weight="700" letter-spacing="-3">REDACTPROXY</text>
-<text x="82" y="267" fill="#aeb5bf" font-family="monospace" font-size="17" letter-spacing="1.5">A PRIVACY BOUNDARY FOR MODEL TRAFFIC</text>
-<path d="M82 302H610" stroke="url(#edge)" stroke-width="2"/>
-<g fill="#8f9aa7" font-family="monospace" font-size="11" letter-spacing="2"><text x="82" y="337">DETECT</text><text x="205" y="337">TOKENIZE</text><text x="360" y="337">FORWARD</text><text x="505" y="337">RESTORE</text></g>
-<g transform="translate(770 108)">
- <path d="M0 92H164M164 92L198 92M402 92H438M438 92H560" fill="none" stroke="#64707d" stroke-width="2"/>
- <path d="M155 84L167 92L155 100M550 84L562 92L550 100" fill="none" stroke="#9da7b2" stroke-width="2"/>
- <rect x="0" y="45" width="164" height="94" fill="#171c23" stroke="#a45a63"/>
- <rect x="198" y="20" width="204" height="144" fill="#1a1c20" stroke="#d18b83" stroke-width="1.5"/>
- <rect x="438" y="45" width="122" height="94" fill="#171c23" stroke="#748493"/>
- <g fill="#e2d8d3" font-family="monospace" font-size="12" text-anchor="middle"><text x="82" y="78">SOURCE</text><text x="82" y="101" fill="#9da7b2">PRIVATE</text><text x="300" y="58">POLICY GATE</text><text x="300" y="91" fill="#dca29b">PII / SECRET</text><text x="300" y="113" fill="#dca29b">DETECTION</text><text x="300" y="136" fill="#9da7b2">MASK · REDACT · BLOCK</text><text x="499" y="78">MODEL</text><text x="499" y="101" fill="#9da7b2">SAFE INPUT</text></g>
- <path d="M20 180H540" stroke="#59616d" stroke-dasharray="3 8"/>
- <g fill="#9ca7b3" font-family="monospace" font-size="10" letter-spacing="1.5"><text x="0" y="205">REVERSIBLE TOKEN MAP</text><text x="270" y="205" text-anchor="middle">STREAM-AWARE RESTORATION</text><text x="540" y="205" text-anchor="end">FAIL-CLOSED ROUTING</text></g>
- <g fill="none" stroke="#b46a70"><path d="M82 139V180M300 164V180M499 139V180"/></g>
-</g>
-<text x="82" y="426" fill="#697581" font-family="monospace" font-size="10" letter-spacing="2">JSON  /  SERVER-SENT EVENTS  /  OPENAI-COMPATIBLE + ANTHROPIC</text>
-</svg>
+<title id="t">RedactProxy — privacy gateway</title><desc id="d">Sensitive fields are isolated and replaced before model traffic crosses the privacy boundary.</desc>
+<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#090b10"/><stop offset="1" stop-color="#1a0b12"/></linearGradient><linearGradient id="red" x2="1"><stop stop-color="#ff3f59"/><stop offset="1" stop-color="#ff9b72"/></linearGradient><filter id="glow"><feGaussianBlur stdDeviation="14"/></filter></defs>
+<rect width="1600" height="500" fill="url(#bg)"/><path d="M0 390L520 90H840L1600 390V500H0Z" fill="#160d16"/><path d="M760 0V500" stroke="#ff536b" stroke-opacity=".35" stroke-width="2"/><path d="M760 0V500" stroke="#ff536b" stroke-width="18" opacity=".12" filter="url(#glow)"/>
+<text x="82" y="88" fill="#ff8a8d" font-family="monospace" font-size="13" letter-spacing="4">VANTACORE / PRIVACY INFRASTRUCTURE</text><text x="82" y="230" fill="#f4edf0" font-family="Arial,sans-serif" font-size="96" font-weight="700" letter-spacing="-5">RedactProxy</text><text x="88" y="278" fill="#b9a8b1" font-family="monospace" font-size="17" letter-spacing="2">INSPECT  →  REDACT  →  FORWARD  →  RESTORE</text>
+<g transform="translate(930 80)"><text x="0" y="0" fill="#ff8b94" font-family="monospace" font-size="12" letter-spacing="3">UNTRUSTED INPUT</text><rect x="0" y="28" width="520" height="270" rx="8" fill="#120f16" stroke="#57313e"/><g font-family="monospace" font-size="16"><text x="28" y="78" fill="#a8a0aa">{ "user": "Mira" }</text><text x="28" y="126" fill="#ff687b">{ "email": "mira@example.com" }</text><text x="28" y="174" fill="#ff687b">{ "token": "sk_live_••••" }</text><text x="28" y="222" fill="#a8a0aa">{ "prompt": "..." }</text></g><path d="M260 315V360" stroke="url(#red)" stroke-width="3"/><path d="M250 350L260 364L270 350" fill="none" stroke="#ff8a8d" stroke-width="3"/><rect x="0" y="378" width="520" height="64" rx="5" fill="#241018" stroke="#a13e50"/><text x="24" y="418" fill="#ff9b9f" font-family="monospace" font-size="15">MODEL-SAFE PAYLOAD  /  TOKENS SEALED</text></g>
+<text x="88" y="430" fill="#7f6672" font-family="monospace" font-size="12" letter-spacing="2">FAIL-CLOSED GATEWAY · REVERSIBLE TOKENS · STREAM-AWARE</text></svg>
