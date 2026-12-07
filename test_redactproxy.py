@@ -635,7 +635,7 @@ class ProxyTests(ProxyHarness, unittest.TestCase):
         self.assertEqual(self.up.received, [])
 
     def test_content_length_requires_ascii_decimal_digits(self):
-        for value in ("+2", "-1", "2_0", "٢", ""):
+        for value in ("+2", "-1", "2_0", "²", ""):
             with self.subTest(content_length=value):
                 connection = http.client.HTTPConnection(*self.proxy.server_address, timeout=10)
                 connection.putrequest("POST", "/v1/chat/completions")
@@ -653,9 +653,11 @@ class ProxyTests(ProxyHarness, unittest.TestCase):
         connection.putrequest("POST", "/v1/chat/completions")
         connection.putheader("Content-Length", "0" * 5000 + "1")
         connection.endheaders()
+        connection.send(b"x")
         response = connection.getresponse()
-        self.assertEqual(response.status, 200)
-        response.read()
+        self.assertEqual(response.status, 400)
+        body = json.loads(response.read())
+        self.assertEqual(body["error"], "invalid body (fail-closed)")
         connection.close()
 
 
