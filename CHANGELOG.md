@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.2.0] - 2026-12-07
+
+### Fixed
+- Validate HTTP `Content-Length` as ASCII decimal digits instead of accepting Python-specific integer syntax.
+- Normalize leading zeroes before integer conversion so oversized numeric headers cannot trigger Python's integer-string conversion limit.
+- Use SPDX license metadata in the package build configuration.
+
 ## [0.1.0] - 2026-10-10
 
 ### Added
