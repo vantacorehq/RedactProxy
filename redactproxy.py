@@ -424,7 +424,7 @@ class Redactor:
         return self.policy.actions.get(det.name, det.default_action)
 
     def find(self, text: str) -> List[Finding]:
-        """Находит непересекающиеся совпадения; побеждает меньший priority, затем длиннее."""
+        """Prioritize matches; allow rules never suppress overlapping sensitive findings."""
         cands = []
         for det in self.detectors:
             for m in det.pattern.finditer(text):
