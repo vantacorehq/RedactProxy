@@ -444,10 +444,18 @@ class Redactor:
         busy = bytearray(len(text))
         found: List[Finding] = []
         for _prio, _neg, s, e, det in cands:
-            if e <= s or any(busy[s:e]):
+            if e <= s:
+                continue
+            action = self._action(det)
+            if action == "allow":
+                # An allow rule exempts only its own detector. It must not
+                # occupy the span and suppress an overlapping secret/PII rule.
+                found.append(Finding(det.name, s, e, action))
+                continue
+            if any(busy[s:e]):
                 continue
             busy[s:e] = b"\x01" * (e - s)
-            found.append(Finding(det.name, s, e, self._action(det)))
+            found.append(Finding(det.name, s, e, action))
         found.sort(key=lambda f: f.start)
         return found
 
