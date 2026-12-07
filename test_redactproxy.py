@@ -413,6 +413,17 @@ class ConfigSecurityTests(unittest.TestCase):
             ProxyServer(("0.0.0.0", 0), Config(host="0.0.0.0"))
 
 class ProxyTests(ProxyHarness, unittest.TestCase):
+    def test_sensitive_request_path_is_not_written_to_logs(self):
+        path_value = "private.person@example.com"
+        with self.assertLogs("redactproxy", level="INFO") as captured:
+            status, _ = _call(
+                self.base,
+                "/v1/chat/completions/" + path_value,
+                _chat("hello"),
+            )
+        self.assertEqual(status, 200)
+        self.assertNotIn(path_value, "\n".join(captured.output))
+
     def test_json_roundtrip(self):
         status, body = _call(self.base, "/v1/chat/completions",
                              _chat("Mail a@b.com key AKIAIOSFODNN7EXAMPLE"))
