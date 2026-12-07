@@ -1,113 +1,132 @@
 <p align="center">
-  <img src="banner.svg" alt="banner" width="100%">
+  <img src="banner.svg" alt="RedactProxy — privacy boundary for model traffic" width="100%">
 </p>
 
 # RedactProxy
 
-A proxy gateway that masks personally identifiable information (PII) and secrets on the fly in requests to LLM APIs (OpenAI-compatible, Anthropic). It forwards the masked request to the provider and puts the original values back into the response (JSON and SSE stream).
+**A fail-closed privacy gateway for LLM API traffic.**
 
-- Python 3.10+, standard library only, zero dependencies.
-- PII and secret values never reach logs, metrics, or exceptions: only types and counters are recorded.
-- Fail-closed: an invalid body or an unsupported content type means the request is never sent to the provider.
+RedactProxy detects personally identifiable information and secrets in JSON and text requests, replaces selected values before forwarding them to an upstream model API, then restores reversible tokens in supported responses. It supports OpenAI-compatible and Anthropic endpoints, including Server-Sent Events.
 
-## How it works
+Python 3.10+. Standard library only. No runtime dependencies.
 
-1. The client sends its request to RedactProxy instead of the provider.
-2. Detectors find PII and secrets in the string values of the JSON (dictionary keys and the `model`, `role`, `type`, `id` fields are left untouched).
-3. Actions by type:
-   - `mask`: the value is replaced with a token like `[EMAIL_1]`; one value always maps to one token; the token is reversible;
-   - `redact`: the value is replaced with `[REDACTED:TYPE]` and is never stored (keys, tokens, passwords, PEM blocks);
-   - `block`: the request is rejected (422) and nothing is sent to the provider;
-   - `allow`: the value is passed through.
-4. The provider's response (JSON, `text/*`, SSE) goes through reverse substitution of tokens. In a stream, split tokens (`[EM` + `AIL_1]`) are stitched back together.
+## Data path
 
-## Quick start
+```text
+Client
+  │  JSON / text
+  ▼
+RedactProxy ── detect ── apply policy ── sanitize
+  │                                      │
+  │                                      ▼
+  │                                  Model API
+  │                                      │
+  │                          JSON / text / SSE
+  │                                      ▼
+  └──────────── restore reversible tokens ──► Client
+```
+
+Each detector match receives one of four policy actions:
+
+- **mask** — replace the value with a reversible token such as `[EMAIL_1]`.
+- **redact** — replace it with `[REDACTED:TYPE]` without retaining the original value.
+- **block** — reject the request with HTTP 422; nothing is sent upstream.
+- **allow** — pass the value through unchanged.
+
+Dictionary keys and the `model`, `role`, `type`, and `id` fields are not scanned. Overlapping matches are resolved by lower priority number, then by longer match.
+
+## Run
 
 ```bash
 export UPSTREAM_URL=https://api.openai.com
-export PROXY_TOKEN=replace-with-at-least-32-random-characters
-python redactproxy.py serve --port 8080 --policy policy.example.json
+export PROXY_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+python redactproxy.py serve --host 127.0.0.1 --port 8080 --policy policy.example.json
 ```
 
-Point your client at `http://127.0.0.1:8080`. The provider key is passed as usual (the `Authorization` header is forwarded upstream), and you add the `X-Redact-Proxy-Token` header for the proxy itself:
+Send requests to the proxy and retain the provider's normal authorization header. Authenticate to the proxy separately:
 
 ```bash
 curl http://127.0.0.1:8080/v1/chat/completions \
   -H "Authorization: Bearer $OPENAI_API_KEY" \
   -H "X-Redact-Proxy-Token: $PROXY_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"Write an email to ivan@corp.ru"}]}'
+  -d '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"Contact ivan@corp.ru"}]}'
 ```
 
 For Anthropic, set `UPSTREAM_URL=https://api.anthropic.com`.
 
-## Configuration
+## Built-in detection
 
-Command-line flags take priority over environment variables.
+The 28 built-in detector types cover credentials and secrets, payment identifiers, government identifiers, and contact/network identifiers. Secret-oriented types include private keys, AWS/GitHub/GitLab/npm/PyPI/Hugging Face/Google/Stripe credentials, Slack tokens, JWTs, bearer tokens, URL credentials, and generic secrets. Identifier types include credit cards (Luhn), IBAN (mod-97), INN, SNILS, Russian passports, SSNs, email, phone, IPv4, and IPv6.
 
-| Variable | Flag | Default | Purpose |
-|---|---|---|---|
-| `UPSTREAM_URL` | `--upstream` | `https://api.openai.com` | provider address |
-| `LISTEN_HOST` | `--host` | `127.0.0.1` | listen address |
-| `LISTEN_PORT` | `--port` | `8080` | listen port |
-| `UPSTREAM_TIMEOUT` | n/a | `120` | upstream timeout, seconds |
-| `MAX_BODY_MB` | n/a | `10` | maximum request body size |
-| `MAX_RESPONSE_MB` | n/a | `50` | maximum upstream response size, including SSE streams |
-| `MAX_CONCURRENCY` | n/a | `32` | maximum simultaneous requests (`1`–`64`); excess requests receive `503` |
-| `POLICY_FILE` | `--policy` | n/a | path to policy.json |
-| `PROXY_TOKEN` | `--token` | n/a | access token for the proxy |
-| `LOG_LEVEL` | n/a | `INFO` | logging level |
+List detector names and priorities:
 
-`PROXY_TOKEN` must contain at least 32 non-whitespace characters. The proxy refuses to start on a non-loopback address without `PROXY_TOKEN`. Upstream URLs must use HTTP(S) and cannot contain credentials, queries, or fragments. Responses are capped by `MAX_RESPONSE_MB` to bound memory use. Concurrent requests are capped by `MAX_CONCURRENCY`; overload is rejected with `503` instead of spawning unbounded handler threads. CLI overrides are validated again before the server starts.
+```bash
+python tools.py list
+```
 
-## Service endpoints
+## Policy and configuration
 
-- `GET /_health`: returns `{"status":"ok"}`, no authentication required.
-- `GET /_metrics`: counters in Prometheus format (`redactproxy_requests_total`, `redactproxy_findings_total{type="EMAIL"}`, and others).
-- `POST /_redact`: dry run: `{"text":"..."}` returns `{"text":"[EMAIL_1]","findings":{"EMAIL":1}}`; returns 422 on `block`.
+Start from [policy.example.json](policy.example.json). A policy can configure per-type `actions`, disable detectors, define exact-value allowlists, add custom regular-expression detectors, control response unmasking, and opt into binary passthrough.
 
-All other paths are forwarded upstream. Proxy status codes: 401 invalid token, 411 chunked request, 413 body over the limit, 415 unsupported body type, 422 blocked by policy, 400 invalid body, 502 upstream unavailable.
+Validate a policy before deployment:
 
-## Detectors
+```bash
+python tools.py check policy.json
+```
 
-28 built in: `PRIVATE_KEY`, `AWS_KEY`, `GITHUB_TOKEN`, `GITHUB_PAT`, `GITLAB_TOKEN`, `NPM_TOKEN`, `PYPI_TOKEN`, `HF_TOKEN`, `GOOGLE_API_KEY`, `STRIPE_KEY`, `STRIPE_WEBHOOK_SECRET`, `AWS_SECRET_ACCESS_KEY`, `API_KEY`, `SLACK_TOKEN`, `JWT`, `BEARER_TOKEN`, `URL_CREDENTIALS`, `SECRET` (all `redact`), `CREDIT_CARD` (Luhn), `IBAN` (mod-97), `INN`, `SNILS` (checksums), `PASSPORT_RU`, `SSN`, `EMAIL`, `PHONE`, `IP_ADDRESS` (IPv4), `IPV6_ADDRESS` (all `mask`). List with priorities: `python tools.py list`.
+CLI flags take precedence over environment variables.
 
-When matches overlap, the detector with the lower priority number wins, then the longer match.
+| Setting | CLI flag | Default |
+|---|---|---|
+| `UPSTREAM_URL` | `--upstream` | `https://api.openai.com` |
+| `LISTEN_HOST` | `--host` | `127.0.0.1` |
+| `LISTEN_PORT` | `--port` | `8080` |
+| `UPSTREAM_TIMEOUT` | — | `120` seconds |
+| `MAX_BODY_MB` | — | `10` |
+| `MAX_RESPONSE_MB` | — | `50` |
+| `MAX_CONCURRENCY` | — | `32` (range 1–64) |
+| `POLICY_FILE` | `--policy` | unset |
+| `PROXY_TOKEN` | `--token` | required off loopback |
+| `LOG_LEVEL` | — | `INFO` |
 
-## Policy
+The proxy requires a token of at least 32 non-whitespace characters when listening on a non-loopback address. Upstream URLs must use HTTP(S) and cannot contain credentials, queries, or fragments. Request and response sizes and concurrent handlers are bounded; overload is rejected with 503.
 
-See `policy.example.json`: `actions` (action per type), `disabled` (turned-off detectors), `allowlist` (exact values to skip), `custom` (your own detectors: `name`, `pattern`, `ignore_case`, `group`, `priority`, `action`), `unmask_responses`, `passthrough_binary`. Extra keys (such as `_comment`) are ignored. Validate a file with `python tools.py check policy.json`.
+## Local endpoints
+
+- `GET /_health` — unauthenticated health response.
+- `GET /_metrics` — Prometheus counters, including request and finding totals by type.
+- `POST /_redact` — policy dry run for a JSON text value.
+
+Other paths are forwarded upstream. Proxy-generated status codes include 400 (invalid body), 401 (invalid proxy token), 411 (chunked request), 413 (body limit), 415 (unsupported body type), 422 (policy block), and 502 (upstream unavailable).
 
 ## Extending
 
-Pass your own detector via `Redactor(extra_detectors=[...])`, or subclass `Redactor` and override `find()` (for example, to add name detection with NER). See `NameRedactor` in `test_redactproxy.py`.
+Pass additional detectors through `Redactor(extra_detectors=[...])`, or subclass `Redactor` and override `find()`. The test suite includes a `NameRedactor` example.
 
-## CLI
+A stdin-to-stdout scan is also available:
 
 ```bash
 echo "write to ivan@corp.ru" | python redactproxy.py scan --policy policy.example.json
-# stdout: write to [EMAIL_1]
-# stderr: {"findings": ["EMAIL"]}
 ```
 
-## Docker
-
-```bash
-docker build -t redactproxy .
-docker run --rm -p 8080:8080 \
-  -e PROXY_TOKEN=... -e UPSTREAM_URL=https://api.openai.com redactproxy
-```
-
-## Tests
+## Verification
 
 ```bash
 python -m unittest -v test_redactproxy
+docker build -t redactproxy .
+docker run --rm -p 8080:8080 \
+  -e PROXY_TOKEN="$PROXY_TOKEN" \
+  -e UPSTREAM_URL=https://api.openai.com redactproxy
 ```
 
-## Limitations
+## Security model and boundaries
 
-- Only string values in JSON and `text/*` bodies are masked; binary bodies are rejected (415) unless `passthrough_binary` is enabled.
-- Reverse substitution in streams works for `choices[].delta.content` (OpenAI) and `content_block_delta.delta.text` (Anthropic); function-call arguments and other fields are not restored.
-- Detectors rely on regular expressions and checksums; this lowers the risk of leaks but does not guarantee that all sensitive data is found.
-- Requests with `Transfer-Encoding: chunked` are not supported; response compression is disabled (`Accept-Encoding: identity`).
-- The proxy does not encrypt traffic itself: in production, run it behind a TLS terminator or inside a trusted network.
+- Only string values in JSON and `text/*` bodies are inspected. Binary bodies are rejected unless `passthrough_binary` is enabled.
+- SSE restoration covers OpenAI `choices[].delta.content` and Anthropic `content_block_delta.delta.text`; function-call arguments and other response fields are not restored.
+- Detection uses regular expressions and checksums. It reduces exposure but cannot guarantee discovery of every sensitive value.
+- Chunked request bodies are unsupported. Response compression is disabled with `Accept-Encoding: identity`.
+- RedactProxy does not terminate TLS. Place it behind a TLS terminator or inside a trusted network.
+- PII and secret values are excluded from logs, metrics, and exceptions; only detector types and counters are recorded.
+
+See [LICENSE](LICENSE) for licensing.
