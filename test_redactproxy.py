@@ -4,6 +4,7 @@ import os
 os.environ["no_proxy"] = "127.0.0.1,localhost"  # локальные запросы мимо системного прокси
 
 import http.client
+import io
 import json
 import re
 import threading
@@ -14,7 +15,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from redactproxy import (BlockedError, Config, Detector, Finding, Policy, ProxyServer,
-                         Redactor, StreamUnmasker, Vault, main, serve, _is_loopback_host, _slots)
+                         Redactor, StreamUnmasker, Vault, main, serve, sse_unmask, _is_loopback_host, _slots)
 
 PEM = ("-----BEGIN RSA PRIVATE KEY-----\n"
        "MIIEowIBAAKCAQEAu1SU1LfVLPHCozMxH2Mo4lgOEePzNm0tRgeLezV6ffAt0gun\n"
@@ -43,6 +44,12 @@ class StreamSlotValidationTests(unittest.TestCase):
                     "choices": [{"index": index, "delta": {"content": "chunk"}}]
                 }
                 self.assertEqual(_slots(event), [])
+
+    def test_deeply_nested_upstream_sse_event_is_forwarded_without_crashing(self):
+        raw = b'{"nested":' * 1200 + b'0' + b'}' * 1200
+        line = b"data: " + raw + b"\n"
+        output = list(sse_unmask(io.BytesIO(line), Vault()))
+        self.assertEqual(output[0], line)
 
     def test_valid_stream_indexes_are_preserved(self):
         anthropic = {"type": "content_block_delta", "index": 2, "delta": {"text": "x"}}
