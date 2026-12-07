@@ -565,8 +565,20 @@ AUTH_HEADER = "X-Redact-Proxy-Token"
 MAX_CUSTOM_DETECTORS = 32
 MAX_CUSTOM_PATTERN_CHARS = 256
 HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te",
-       "trailers", "transfer-encoding", "upgrade", "host", "content-length", "accept-encoding"}
+       "trailers", "transfer-encoding", "upgrade", "host", "content-length", "accept-encoding", "proxy-connection"}
 DEFAULT_UPSTREAM = "https://api.openai.com"
+
+
+def _hop_by_hop_headers(headers) -> set:
+    """Return fixed hop-by-hop names plus every token nominated by Connection."""
+    names = set(HOP)
+    for value in headers.get_all("Connection", []) or []:
+        names.update(
+            token.strip().lower()
+            for token in value.split(",")
+            if token.strip()
+        )
+    return names
 
 
 @dataclass
@@ -841,11 +853,12 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _relay_head(self, status: int, headers, length: Optional[int]) -> None:
         self.send_response(status)
+        hop_headers = _hop_by_hop_headers(headers)
         for k, v in headers.items():
             # Content-Length is recomputed after optional response
             # unmasking. Forwarding the upstream value as well would emit
             # duplicate Content-Length headers and create ambiguous framing.
-            if k.lower() in HOP or k.lower() in ("server", "date", "content-length"):
+            if k.lower() in hop_headers or k.lower() in ("server", "date", "content-length"):
                 continue
             self.send_header(k, v)
         if length is not None:
@@ -951,8 +964,11 @@ class _Handler(BaseHTTPRequestHandler):
 
         # 8) пересылка апстриму
         url = cfg.upstream.rstrip("/") + self.path
-        headers = {k: v for k, v in self.headers.items()
-                   if k.lower() not in HOP and k.lower() != AUTH_HEADER.lower()}
+        hop_headers = _hop_by_hop_headers(self.headers)
+        headers = {
+            k: v for k, v in self.headers.items()
+            if k.lower() not in hop_headers and k.lower() != AUTH_HEADER.lower()
+        }
         headers["Accept-Encoding"] = "identity"
         data_out = new_body if (new_body or method in ("POST", "PUT", "PATCH")) else None
         req = urllib.request.Request(url, data=data_out, headers=headers, method=method)
