@@ -274,6 +274,15 @@ class _UpstreamHandler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
+    def do_GET(self):
+        self.server.client_hop_header = self.headers.get("X-Client-Hop")
+        self.send_response(200)
+        self.send_header("Connection", "X-Upstream-Hop")
+        self.send_header("X-Upstream-Hop", "must-not-be-forwarded")
+        self.send_header("X-Public", "visible")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def do_HEAD(self):
         self.send_response(200)
         self.send_header("Content-Type", "text/plain")
@@ -424,6 +433,21 @@ class ConfigSecurityTests(unittest.TestCase):
             ProxyServer(("0.0.0.0", 0), Config(host="0.0.0.0"))
 
 class ProxyTests(ProxyHarness, unittest.TestCase):
+    def test_connection_nominated_headers_are_removed_in_both_directions(self):
+        req = urllib.request.Request(
+            self.base + "/headers",
+            headers={
+                "Connection": "X-Client-Hop",
+                "X-Client-Hop": "must-not-reach-upstream",
+            },
+            method="GET",
+        )
+        with urllib.request.urlopen(req, timeout=10) as response:
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.headers.get("X-Public"), "visible")
+            self.assertIsNone(response.headers.get("X-Upstream-Hop"))
+        self.assertIsNone(self.up.client_hop_header)
+
     def test_sensitive_request_path_is_not_written_to_logs(self):
         path_value = "private.person@example.com"
         with self.assertLogs("redactproxy", level="INFO") as captured:
