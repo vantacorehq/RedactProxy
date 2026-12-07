@@ -655,9 +655,9 @@ class ProxyTests(ProxyHarness, unittest.TestCase):
         connection.endheaders()
         connection.send(b"x")
         response = connection.getresponse()
-        self.assertEqual(response.status, 400)
+        self.assertEqual(response.status, 415)
         body = json.loads(response.read())
-        self.assertEqual(body["error"], "invalid body (fail-closed)")
+        self.assertEqual(body["error"], "unsupported content type")
         connection.close()
 
 
