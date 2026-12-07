@@ -434,18 +434,19 @@ class ConfigSecurityTests(unittest.TestCase):
 
 class ProxyTests(ProxyHarness, unittest.TestCase):
     def test_connection_nominated_headers_are_removed_in_both_directions(self):
-        req = urllib.request.Request(
-            self.base + "/headers",
-            headers={
-                "Connection": "X-Client-Hop",
-                "X-Client-Hop": "must-not-reach-upstream",
-            },
-            method="GET",
-        )
-        with urllib.request.urlopen(req, timeout=10) as response:
+        conn = http.client.HTTPConnection("127.0.0.1", self.proxy.server_address[1], timeout=10)
+        try:
+            conn.putrequest("GET", "/headers")
+            conn.putheader("Connection", "X-Client-Hop")
+            conn.putheader("X-Client-Hop", "must-not-reach-upstream")
+            conn.endheaders()
+            response = conn.getresponse()
             self.assertEqual(response.status, 200)
-            self.assertEqual(response.headers.get("X-Public"), "visible")
-            self.assertIsNone(response.headers.get("X-Upstream-Hop"))
+            self.assertEqual(response.getheader("X-Public"), "visible")
+            self.assertIsNone(response.getheader("X-Upstream-Hop"))
+            response.read()
+        finally:
+            conn.close()
         self.assertIsNone(self.up.client_hop_header)
 
     def test_sensitive_request_path_is_not_written_to_logs(self):
