@@ -415,6 +415,15 @@ class Redactor:
             or len(self.policy.custom) > MAX_CUSTOM_DETECTORS
         ):
             raise ValueError(f"custom detectors must be a list of at most {MAX_CUSTOM_DETECTORS} items")
+        valid_actions = {"mask", "redact", "block", "allow"}
+        actions = {}
+        for name, action in self.policy.actions.items():
+            if not isinstance(name, str) or not name:
+                raise ValueError("detector action names must be non-empty strings")
+            if not isinstance(action, str) or action.lower() not in valid_actions:
+                raise ValueError("detector action is invalid")
+            actions[name.upper()] = action.lower()
+
         disabled = {d.upper() for d in self.policy.disabled}
         custom = [build_custom(spec) for spec in self.policy.custom]
         extras = list(extra_detectors or [])
@@ -423,15 +432,16 @@ class Redactor:
         if len(names) != len(set(names)):
             raise ValueError("detector names must be unique")
         known = set(names)
-        unknown = (set(self.policy.actions) | disabled) - known
+        unknown = (set(actions) | disabled) - known
         if unknown:
             raise ValueError("unknown detector name(s): " + ", ".join(sorted(unknown)))
+        self.actions = actions
         self.detectors: List[Detector] = [
             det for det in all_detectors if det.name.upper() not in disabled
         ]
 
     def _action(self, det: Detector) -> str:
-        return self.policy.actions.get(det.name, det.default_action)
+        return self.actions.get(det.name.upper(), det.default_action)
 
     def find(self, text: str) -> List[Finding]:
         """Prioritize matches; allow rules never suppress overlapping sensitive findings."""
