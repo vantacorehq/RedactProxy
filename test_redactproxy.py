@@ -589,13 +589,19 @@ class ProxyTests(ProxyHarness, unittest.TestCase):
             def close(self):
                 pass
 
-        self.assertTrue(self.proxy._request_slots.acquire(blocking=False))
+        acquired = [
+            self.proxy._request_slots.acquire(blocking=False)
+            for _ in range(self.proxy.cfg.max_concurrency)
+        ]
+        self.assertTrue(all(acquired))
         peer = SlowPeer()
         started = time.monotonic()
         try:
             self.proxy.process_request(peer, ("127.0.0.1", 12345))
         finally:
-            self.proxy._request_slots.release()
+            for was_acquired in acquired:
+                if was_acquired:
+                    self.proxy._request_slots.release()
 
         elapsed = time.monotonic() - started
         self.assertLess(elapsed, 0.75)
