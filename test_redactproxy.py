@@ -178,6 +178,11 @@ class RedactorTests(unittest.TestCase):
         self.assertEqual(mask("a@b.com", Redactor(Policy(disabled={"EMAIL"})))[0], "a@b.com")
         custom = Policy(custom=[{"name": "emp_id", "pattern": r"\bEMP-\d{5}\b"}])
         self.assertEqual(mask("id EMP-12345", Redactor(custom))[0], "id [EMP_ID_1]")
+        disabled_custom = Policy(
+            disabled={"EMP_ID"},
+            custom=[{"name": "emp_id", "pattern": r"\bEMP-\d{5}\b"}],
+        )
+        self.assertEqual(mask("id EMP-12345", Redactor(disabled_custom))[0], "id EMP-12345")
 
     def test_user_supplied_placeholder_does_not_collide_with_generated_token(self):
         redactor = Redactor()
@@ -229,6 +234,17 @@ class RedactorTests(unittest.TestCase):
                 )
             with self.assertRaises(ValueError):
                 Policy.from_file(path)
+
+    def test_policy_rejects_unknown_and_duplicate_detector_names(self):
+        with self.assertRaisesRegex(ValueError, "unknown detector"):
+            Redactor(Policy(actions={"EMAL": "block"}))
+        with self.assertRaisesRegex(ValueError, "unknown detector"):
+            Redactor(Policy(disabled={"EMAL"}))
+        with self.assertRaisesRegex(ValueError, "unique"):
+            Redactor(Policy(custom=[
+                {"name": "DUP", "pattern": "one"},
+                {"name": "dup", "pattern": "two"},
+            ]))
 
     def test_custom_detector_names_and_groups_are_validated(self):
         with self.assertRaises(ValueError):
