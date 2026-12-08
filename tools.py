@@ -39,7 +39,6 @@ def check_policy(path) -> list:
 
     try:
         policy = Policy.from_file(path)
-        Redactor(policy)
     except (ValueError, TypeError, re.error) as exc:
         return ["политика отклонена: %s" % str(exc)]
 
@@ -47,7 +46,10 @@ def check_policy(path) -> list:
     custom_names = set()
     errors = []
     for index, spec in enumerate(custom):
-        name = spec["name"].upper()
+        name = spec.get("name")
+        if not isinstance(name, str):
+            continue  # Redactor below reports the malformed custom detector.
+        name = name.upper()
         if name in known or name in custom_names:
             errors.append("custom[%d]: повторяющееся имя детектора %s" % (index, name))
         custom_names.add(name)
@@ -59,7 +61,14 @@ def check_policy(path) -> list:
     for kind in data.get("disabled", []):
         if kind.upper() not in known:
             errors.append("disabled: неизвестный тип %s" % kind)
-    return errors
+    if errors:
+        return errors
+
+    try:
+        Redactor(policy)
+    except (ValueError, TypeError, re.error) as exc:
+        return ["политика отклонена: %s" % str(exc)]
+    return []
 
 
 def cmd_list(_args) -> int:
