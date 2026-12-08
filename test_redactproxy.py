@@ -172,6 +172,12 @@ class RedactorTests(unittest.TestCase):
         self.assertEqual(ctx.exception.kinds, ["EMAIL"])
         self.assertEqual(str(ctx.exception), "request blocked by policy: EMAIL")
 
+        lowercase = Redactor(Policy(actions={"email": "block"}))
+        with self.assertRaises(BlockedError):
+            lowercase.redact_text("write to a@b.com", Vault())
+        with self.assertRaisesRegex(ValueError, "action is invalid"):
+            Redactor(Policy(actions={"EMAIL": "pass"}))
+
     def test_allowlist_disabled_custom(self):
         text = "support@corp.com"
         self.assertEqual(mask(text, Redactor(Policy(allowlist={"support@corp.com"})))[0], text)
