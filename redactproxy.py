@@ -416,10 +416,19 @@ class Redactor:
         ):
             raise ValueError(f"custom detectors must be a list of at most {MAX_CUSTOM_DETECTORS} items")
         disabled = {d.upper() for d in self.policy.disabled}
-        detectors = [d for d in DEFAULT_DETECTORS if d.name not in disabled]
-        detectors += [build_custom(spec) for spec in self.policy.custom]
-        detectors += list(extra_detectors or [])
-        self.detectors: List[Detector] = detectors
+        custom = [build_custom(spec) for spec in self.policy.custom]
+        extras = list(extra_detectors or [])
+        all_detectors = [*DEFAULT_DETECTORS, *custom, *extras]
+        names = [det.name.upper() for det in all_detectors]
+        if len(names) != len(set(names)):
+            raise ValueError("detector names must be unique")
+        known = set(names)
+        unknown = (set(self.policy.actions) | disabled) - known
+        if unknown:
+            raise ValueError("unknown detector name(s): " + ", ".join(sorted(unknown)))
+        self.detectors: List[Detector] = [
+            det for det in all_detectors if det.name.upper() not in disabled
+        ]
 
     def _action(self, det: Detector) -> str:
         return self.policy.actions.get(det.name, det.default_action)
