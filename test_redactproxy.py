@@ -9,6 +9,7 @@ import json
 import re
 import threading
 import tempfile
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -565,6 +566,40 @@ class ProxyTests(ProxyHarness, unittest.TestCase):
             for was_acquired in acquired:
                 if was_acquired:
                     self.proxy._request_slots.release()
+
+    def test_saturated_socket_drain_has_a_total_time_budget(self):
+        class SlowPeer:
+            def __init__(self):
+                self.received = 0
+
+            def settimeout(self, timeout):
+                self.timeout = timeout
+
+            def sendall(self, _data):
+                pass
+
+            def shutdown(self, _how):
+                pass
+
+            def recv(self, _size):
+                self.received += 1
+                time.sleep(0.05)
+                return b"x" if self.received < 20 else b""
+
+            def close(self):
+                pass
+
+        self.assertTrue(self.proxy._request_slots.acquire(blocking=False))
+        peer = SlowPeer()
+        started = time.monotonic()
+        try:
+            self.proxy.process_request(peer, ("127.0.0.1", 12345))
+        finally:
+            self.proxy._request_slots.release()
+
+        elapsed = time.monotonic() - started
+        self.assertLess(elapsed, 0.75)
+        self.assertLessEqual(peer.received, 7)
 
     def test_upstream_redirect_is_returned_not_followed(self):
         connection = http.client.HTTPConnection(*self.proxy.server_address, timeout=10)
