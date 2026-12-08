@@ -21,6 +21,7 @@ import re
 import socket
 import sys
 import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -1091,14 +1092,22 @@ class ProxyServer(ThreadingHTTPServer):
                 # Windows, hiding the 503 from the client. Half-close after
                 # the response, then drain the peer's remaining bytes for a
                 # short bounded interval before releasing the socket.
-                request.settimeout(0.25)
+                deadline = time.monotonic() + 0.25
                 request.sendall(
                     b"HTTP/1.1 503 Service Unavailable\r\n"
                     b"Connection: close\r\nContent-Length: 0\r\n\r\n"
                 )
                 request.shutdown(socket.SHUT_WR)
-                while request.recv(4096):
-                    pass
+                while True:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        break
+                    request.settimeout(min(0.05, remaining))
+                    try:
+                        if not request.recv(4096):
+                            break
+                    except (OSError, TimeoutError):
+                        break
             except OSError:
                 pass
             finally:
