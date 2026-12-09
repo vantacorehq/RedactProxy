@@ -64,9 +64,10 @@ class ConfigEnvironmentTests(unittest.TestCase):
         import sys
 
         for field in ("max_body", "max_response"):
+            invalid = sys.maxsize + 1 if field == "max_body" else sys.maxsize
             with self.subTest(field=field):
                 with self.assertRaisesRegex(ValueError, "platform-sized"):
-                    Config(**{field: sys.maxsize + 1})
+                    Config(**{field: invalid})
 
     def test_body_limits_reject_non_finite_and_unrepresentable_values(self):
         for name in ("MAX_BODY_MB", "MAX_RESPONSE_MB"):
