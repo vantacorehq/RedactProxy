@@ -651,11 +651,13 @@ class Config:
             not isinstance(self.max_body, int)
             or isinstance(self.max_body, bool)
             or self.max_body <= 0
+            or self.max_body > sys.maxsize
             or not isinstance(self.max_response, int)
             or isinstance(self.max_response, bool)
             or self.max_response <= 0
+            or self.max_response > sys.maxsize
         ):
-            raise ValueError("body size limits must be positive integers")
+            raise ValueError("body size limits must be positive platform-sized integers")
         if not isinstance(self.max_concurrency, int) or isinstance(self.max_concurrency, bool) or not 1 <= self.max_concurrency <= 64:
             raise ValueError("MAX_CONCURRENCY must be in 1..64")
         if self.auth_token is not None and (
