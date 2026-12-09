@@ -655,7 +655,7 @@ class Config:
             or not isinstance(self.max_response, int)
             or isinstance(self.max_response, bool)
             or self.max_response <= 0
-            or self.max_response > sys.maxsize
+            or self.max_response >= sys.maxsize
         ):
             raise ValueError("body size limits must be positive platform-sized integers")
         if not isinstance(self.max_concurrency, int) or isinstance(self.max_concurrency, bool) or not 1 <= self.max_concurrency <= 64:
@@ -679,7 +679,8 @@ class Config:
             if not math.isfinite(value) or value <= 0:
                 raise ValueError(f"{name} must be a finite positive number")
             byte_count = value * 1024 * 1024
-            if not math.isfinite(byte_count) or byte_count > sys.maxsize:
+            limit = sys.maxsize - (1 if name == "MAX_RESPONSE_MB" else 0)
+            if not math.isfinite(byte_count) or byte_count > limit:
                 raise ValueError(f"{name} exceeds the platform's maximum readable size")
             size = int(byte_count)
             if size <= 0:
