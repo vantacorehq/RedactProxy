@@ -59,6 +59,15 @@ class StreamSlotValidationTests(unittest.TestCase):
         self.assertEqual(_slots(openai)[0][0], ("c", 3))
 
 
+class ConfigEnvironmentTests(unittest.TestCase):
+    def test_body_limits_reject_non_finite_and_unrepresentable_values(self):
+        for name in ("MAX_BODY_MB", "MAX_RESPONSE_MB"):
+            for value in ("inf", "-inf", "nan", "1e309", "0", "-1", "0.0000001"):
+                with self.subTest(name=name, value=value):
+                    with self.assertRaisesRegex(ValueError, name):
+                        Config.from_env({name: value})
+
+
 class PolicyValidationTests(unittest.TestCase):
     def test_boolean_policy_flags_reject_string_values(self):
         for key in ("unmask_responses", "passthrough_binary"):
