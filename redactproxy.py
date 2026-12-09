@@ -676,7 +676,10 @@ class Config:
                 raise ValueError(f"{name} must be a finite positive number") from None
             if not math.isfinite(value) or value <= 0:
                 raise ValueError(f"{name} must be a finite positive number")
-            size = int(value * 1024 * 1024)
+            byte_count = value * 1024 * 1024
+            if not math.isfinite(byte_count) or byte_count > sys.maxsize:
+                raise ValueError(f"{name} exceeds the platform's maximum readable size")
+            size = int(byte_count)
             if size <= 0:
                 raise ValueError(f"{name} is too small to represent one byte")
             return size
