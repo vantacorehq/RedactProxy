@@ -62,7 +62,10 @@ class StreamSlotValidationTests(unittest.TestCase):
 class ConfigEnvironmentTests(unittest.TestCase):
     def test_body_limits_reject_non_finite_and_unrepresentable_values(self):
         for name in ("MAX_BODY_MB", "MAX_RESPONSE_MB"):
-            for value in ("inf", "-inf", "nan", "1e309", "0", "-1", "0.0000001"):
+            for value in (
+                "inf", "-inf", "nan", "1e309", "1.7976931348623157e308",
+                "1e303", "0", "-1", "0.0000001",
+            ):
                 with self.subTest(name=name, value=value):
                     with self.assertRaisesRegex(ValueError, name):
                         Config.from_env({name: value})
