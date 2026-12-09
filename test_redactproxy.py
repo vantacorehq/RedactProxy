@@ -60,6 +60,14 @@ class StreamSlotValidationTests(unittest.TestCase):
 
 
 class ConfigEnvironmentTests(unittest.TestCase):
+    def test_direct_config_rejects_limits_larger_than_platform_reads(self):
+        import sys
+
+        for field in ("max_body", "max_response"):
+            with self.subTest(field=field):
+                with self.assertRaisesRegex(ValueError, "platform-sized"):
+                    Config(**{field: sys.maxsize + 1})
+
     def test_body_limits_reject_non_finite_and_unrepresentable_values(self):
         for name in ("MAX_BODY_MB", "MAX_RESPONSE_MB"):
             for value in (
