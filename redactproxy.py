@@ -668,13 +668,26 @@ class Config:
     @classmethod
     def from_env(cls, env=None) -> "Config":
         e = os.environ if env is None else env
+
+        def megabytes(name: str, default: str) -> int:
+            try:
+                value = float(e.get(name, default))
+            except (TypeError, ValueError, OverflowError):
+                raise ValueError(f"{name} must be a finite positive number") from None
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError(f"{name} must be a finite positive number")
+            size = int(value * 1024 * 1024)
+            if size <= 0:
+                raise ValueError(f"{name} is too small to represent one byte")
+            return size
+
         return cls(
             upstream=e.get("UPSTREAM_URL", DEFAULT_UPSTREAM),
             host=e.get("LISTEN_HOST", "127.0.0.1"),
             port=int(e.get("LISTEN_PORT", "8080")),
             timeout=float(e.get("UPSTREAM_TIMEOUT", "120")),
-            max_body=int(float(e.get("MAX_BODY_MB", "10")) * 1024 * 1024),
-            max_response=int(float(e.get("MAX_RESPONSE_MB", "50")) * 1024 * 1024),
+            max_body=megabytes("MAX_BODY_MB", "10"),
+            max_response=megabytes("MAX_RESPONSE_MB", "50"),
             max_concurrency=int(e.get("MAX_CONCURRENCY", "32")),
             policy_file=e.get("POLICY_FILE") or None,
             auth_token=e.get("PROXY_TOKEN") or None,
