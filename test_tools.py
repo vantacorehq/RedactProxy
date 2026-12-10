@@ -71,3 +71,15 @@ def test_benchmark_rejects_zero_iterations():
         result = main(["bench", "-n", "0"])
     assert result == 2
     assert "1..10000000" in stderr.getvalue()
+
+
+def test_policy_check_rejects_non_string_action_names_without_crashing():
+    directory, path = _policy_file({
+        "actions": {1: "mask"},
+    })
+    try:
+        errors = check_policy(path)
+        assert errors
+        assert any("имена типов должны быть непустыми строками" in error for error in errors)
+    finally:
+        directory.cleanup()
