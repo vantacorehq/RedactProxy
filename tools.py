@@ -56,6 +56,9 @@ def check_policy(path) -> list:
 
     known.update(custom_names)
     for kind in data.get("actions", {}):
+        if not isinstance(kind, str) or not kind:
+            errors.append("actions: имена типов должны быть непустыми строками")
+            continue
         if kind.upper() not in known:
             errors.append("actions: неизвестный тип %s" % kind)
     for kind in data.get("disabled", []):
