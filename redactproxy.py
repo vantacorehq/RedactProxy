@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import copy
 import hmac
+import http.client
 import ipaddress
 import json
 import logging
@@ -1082,7 +1083,12 @@ class _Handler(BaseHTTPRequestHandler):
                     log.info("client disconnected during stream")
                 return
 
-            data = resp.read(cfg.max_response + 1)
+            try:
+                data = resp.read(cfg.max_response + 1)
+            except (OSError, http.client.HTTPException) as exc:
+                metrics.inc("upstream_errors_total")
+                log.error("upstream response read failed: %s", type(exc).__name__)
+                return self._json(502, {"error": "upstream response unavailable"})
             if len(data) > cfg.max_response:
                 metrics.inc("upstream_errors_total")
                 log.warning("upstream response exceeded configured limit")
