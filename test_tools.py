@@ -73,9 +73,9 @@ def test_benchmark_rejects_zero_iterations():
     assert "1..10000000" in stderr.getvalue()
 
 
-def test_policy_check_rejects_non_string_action_names_without_crashing():
+def test_policy_check_rejects_empty_action_names():
     directory, path = _policy_file({
-        "actions": {1: "mask"},
+        "actions": {"": "mask"},
     })
     try:
         errors = check_policy(path)
