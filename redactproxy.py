@@ -1040,6 +1040,26 @@ class _Handler(BaseHTTPRequestHandler):
                 self._relay_head(status, rheaders, head_length)
                 return
 
+            # HTTP forbids message bodies on 204 and 304 responses. A 304
+            # Content-Length, when present, describes the selected
+            # representation rather than the empty response body.
+            if status == 204:
+                self._relay_head(status, rheaders, None)
+                return
+            if status == 304:
+                raw_length = rheaders.get("Content-Length")
+                try:
+                    not_modified_length = int(raw_length) if raw_length is not None else None
+                    if not_modified_length is not None and not_modified_length < 0:
+                        not_modified_length = None
+                except ValueError:
+                    not_modified_length = None
+                self._relay_head(status, rheaders, not_modified_length)
+                return
+            if status == 205:
+                self._relay_head(status, rheaders, 0)
+                return
+
             base = (rheaders.get("Content-Type", "") or "").split(";")[0].strip().lower()
             can_unmask = redactor.policy.unmask_responses and len(vault) > 0
 
