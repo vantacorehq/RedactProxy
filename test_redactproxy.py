@@ -327,6 +327,22 @@ class _UpstreamHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         self.server.client_hop_header = self.headers.get("X-Client-Hop")
+        if self.path == "/not-modified":
+            self.send_response(304)
+            self.send_header("ETag", '"representation-v1"')
+            self.send_header("Content-Length", "123")
+            self.end_headers()
+            return
+        if self.path == "/no-content":
+            self.send_response(204)
+            self.send_header("Content-Length", "0")  # must not be relayed on 204
+            self.end_headers()
+            return
+        if self.path == "/reset-content":
+            self.send_response(205)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         self.send_response(200)
         self.send_header("Connection", "X-Upstream-Hop")
         self.send_header("X-Upstream-Hop", "must-not-be-forwarded")
@@ -550,6 +566,29 @@ class ProxyTests(ProxyHarness, unittest.TestCase):
         status, body = _call(self.base, "/options", method="OPTIONS")
         self.assertEqual(status, 204)
         self.assertEqual(body, b"")
+        connection = http.client.HTTPConnection(*self.proxy.server_address, timeout=10)
+        connection.request("GET", "/no-content")
+        response = connection.getresponse()
+        self.assertEqual(response.status, 204)
+        self.assertIsNone(response.getheader("Content-Length"))
+        self.assertEqual(response.read(), b"")
+        connection.close()
+
+        connection = http.client.HTTPConnection(*self.proxy.server_address, timeout=10)
+        connection.request("GET", "/not-modified")
+        response = connection.getresponse()
+        self.assertEqual(response.status, 304)
+        self.assertEqual(response.getheader("Content-Length"), "123")
+        self.assertEqual(response.read(), b"")
+        connection.close()
+
+        connection = http.client.HTTPConnection(*self.proxy.server_address, timeout=10)
+        connection.request("GET", "/reset-content")
+        response = connection.getresponse()
+        self.assertEqual(response.status, 205)
+        self.assertEqual(response.getheader("Content-Length"), "0")
+        self.assertEqual(response.read(), b"")
+        connection.close()
 
     def test_relayed_responses_have_exactly_one_content_length(self):
         connection = http.client.HTTPConnection(*self.proxy.server_address, timeout=10)
