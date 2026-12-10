@@ -343,6 +343,17 @@ class _UpstreamHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
+        if self.path == "/slow-response":
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Length", "4")
+            self.end_headers()
+            time.sleep(0.25)
+            try:
+                self.wfile.write(b"slow")
+            except OSError:
+                pass
+            return
         self.send_response(200)
         self.send_header("Connection", "X-Upstream-Hop")
         self.send_header("X-Upstream-Hop", "must-not-be-forwarded")
@@ -666,6 +677,14 @@ class ProxyTests(ProxyHarness, unittest.TestCase):
         elapsed = time.monotonic() - started
         self.assertLess(elapsed, 0.75)
         self.assertLessEqual(peer.received, 7)
+
+    def test_upstream_body_read_timeout_returns_controlled_502(self):
+        self.proxy.cfg.timeout = 0.05
+        status, body = _call(self.base, "/slow-response", method="GET")
+        self.assertEqual(status, 502)
+        self.assertEqual(json.loads(body), {"error": "upstream response unavailable"})
+        self.assertIn("redactproxy_upstream_errors_total 1",
+                      self.proxy.metrics.render())
 
     def test_upstream_redirect_is_returned_not_followed(self):
         connection = http.client.HTTPConnection(*self.proxy.server_address, timeout=10)
