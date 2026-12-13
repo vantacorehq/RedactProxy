@@ -286,6 +286,10 @@ class UnsupportedBody(Exception):
     """Тип тела запроса не поддерживается (fail-closed)."""
 
 
+class ResponseTooLarge(Exception):
+    """A transformed upstream response exceeded its configured byte budget."""
+
+
 @dataclass
 class Finding:
     """Одна находка: тип, границы в тексте и применённое действие."""
@@ -323,11 +327,32 @@ class Vault:
             self._by_token[token] = value
         return token
 
-    def restore(self, text: str) -> str:
-        """Подставляет оригиналы вместо известных токенов, неизвестные не трогает."""
+    def restore(self, text: str, max_output_bytes: Optional[int] = None) -> str:
+        """Restore known tokens, optionally bounding UTF-8 output before joining."""
         if not self._by_token or not text:
+            if max_output_bytes is not None and len(text.encode("utf-8")) > max_output_bytes:
+                raise ResponseTooLarge()
             return text
-        return TOKEN_RE.sub(lambda m: self._by_token.get(m.group(0), m.group(0)), text)
+        if max_output_bytes is None:
+            return TOKEN_RE.sub(lambda m: self._by_token.get(m.group(0), m.group(0)), text)
+
+        parts: List[str] = []
+        output_bytes = 0
+        pos = 0
+        for match in TOKEN_RE.finditer(text):
+            prefix = text[pos:match.start()]
+            value = self._by_token.get(match.group(0), match.group(0))
+            output_bytes += len(prefix.encode("utf-8")) + len(value.encode("utf-8"))
+            if output_bytes > max_output_bytes:
+                raise ResponseTooLarge()
+            parts.extend((prefix, value))
+            pos = match.end()
+        tail = text[pos:]
+        output_bytes += len(tail.encode("utf-8"))
+        if output_bytes > max_output_bytes:
+            raise ResponseTooLarge()
+        parts.append(tail)
+        return "".join(parts)
 
     def __len__(self) -> int:
         """Число токенов в хранилище."""
@@ -337,8 +362,9 @@ class Vault:
 class StreamUnmasker:
     """Восстанавливает токены в потоке кусков, удерживая «оборванный» хвост."""
 
-    def __init__(self, vault: Vault) -> None:
+    def __init__(self, vault: Vault, max_output_bytes: Optional[int] = None) -> None:
         self.vault = vault
+        self.max_output_bytes = max_output_bytes
         self._buf = ""
 
     def feed(self, chunk: str) -> str:
@@ -348,10 +374,10 @@ class StreamUnmasker:
             ready, self._buf = self._buf[: m.start()], self._buf[m.start():]
         else:
             ready, self._buf = self._buf, ""
-        return self.vault.restore(ready)
+        return self.vault.restore(ready, self.max_output_bytes)
 
     def flush(self) -> str:
-        out = self.vault.restore(self._buf)
+        out = self.vault.restore(self._buf, self.max_output_bytes)
         self._buf = ""
         return out
 
@@ -568,14 +594,20 @@ class Redactor:
         raise UnsupportedBody(ctype or "unknown")
 
     @staticmethod
-    def restore_json(obj, vault: Vault):
-        """Рекурсивно подставляет оригиналы вместо токенов во всех строках."""
+    def restore_json(obj, vault: Vault, max_output_bytes: Optional[int] = None, _budget=None):
+        """Restore JSON string values under one aggregate UTF-8 byte budget."""
+        if _budget is None and max_output_bytes is not None:
+            _budget = [max_output_bytes]
         if isinstance(obj, str):
-            return vault.restore(obj)
+            if _budget is None:
+                return vault.restore(obj)
+            restored = vault.restore(obj, _budget[0])
+            _budget[0] -= len(restored.encode("utf-8"))
+            return restored
         if isinstance(obj, list):
-            return [Redactor.restore_json(x, vault) for x in obj]
+            return [Redactor.restore_json(x, vault, _budget=_budget) for x in obj]
         if isinstance(obj, dict):
-            return {k: Redactor.restore_json(v, vault) for k, v in obj.items()}
+            return {k: Redactor.restore_json(v, vault, _budget=_budget) for k, v in obj.items()}
         return obj
 
 
@@ -739,10 +771,6 @@ def _sse_line(obj) -> bytes:
     return b"data: " + json.dumps(obj, ensure_ascii=False).encode("utf-8") + b"\n"
 
 
-class ResponseTooLarge(Exception):
-    """Upstream response exceeded the configured byte budget."""
-
-
 class LimitedLineReader:
     """Bounded readline adapter for SSE streams."""
 
@@ -758,7 +786,7 @@ class LimitedLineReader:
         return line
 
 
-def sse_unmask(resp, vault: Vault) -> Iterator[bytes]:
+def sse_unmask(resp, vault: Vault, max_output_bytes: Optional[int] = None) -> Iterator[bytes]:
     """Построчно читает SSE-ответ апстрима и отдаёт байты с восстановленными токенами."""
     unmaskers: Dict[tuple, StreamUnmasker] = {}
     last: Dict[tuple, dict] = {}
@@ -820,7 +848,7 @@ def sse_unmask(resp, vault: Vault) -> Iterator[bytes]:
         for slot, cont, key in slots:
             um = unmaskers.get(slot)
             if um is None:
-                um = unmaskers[slot] = StreamUnmasker(vault)
+                um = unmaskers[slot] = StreamUnmasker(vault, max_output_bytes)
             last[slot] = snapshot
             cont[key] = um.feed(cont[key])
         yield _sse_line(ev)
@@ -1067,7 +1095,7 @@ class _Handler(BaseHTTPRequestHandler):
             if base == "text/event-stream":
                 self._relay_head(status, rheaders, None)
                 reader = LimitedLineReader(resp, cfg.max_response)
-                chunks = sse_unmask(reader, vault) if can_unmask else iter(reader.readline, b"")
+                chunks = sse_unmask(reader, vault, cfg.max_response) if can_unmask else iter(reader.readline, b"")
                 total = 0
                 try:
                     for chunk in chunks:
@@ -1097,15 +1125,32 @@ class _Handler(BaseHTTPRequestHandler):
                 if base.endswith("json"):
                     try:
                         obj = json.loads(data.decode("utf-8"))
-                        data = json.dumps(Redactor.restore_json(obj, vault),
-                                          ensure_ascii=False).encode("utf-8")
+                        restored = Redactor.restore_json(
+                            obj, vault, max_output_bytes=cfg.max_response
+                        )
+                        data = json.dumps(
+                            restored, ensure_ascii=False, separators=(",", ":")
+                        ).encode("utf-8")
+                        if len(data) > cfg.max_response:
+                            raise ResponseTooLarge()
+                    except ResponseTooLarge:
+                        metrics.inc("upstream_errors_total")
+                        log.warning("upstream response exceeded limit after unmasking")
+                        return self._json(502, {"error": "upstream response too large after unmasking"})
                     except (ValueError, RecursionError):
                         # Preserve upstream bytes if parsing or recursive
                         # token restoration exceeds Python's nesting limit.
                         pass
                 elif base.startswith("text/"):
                     try:
-                        data = vault.restore(data.decode("utf-8")).encode("utf-8")
+                        restored = vault.restore(
+                            data.decode("utf-8"), max_output_bytes=cfg.max_response
+                        )
+                        data = restored.encode("utf-8")
+                    except ResponseTooLarge:
+                        metrics.inc("upstream_errors_total")
+                        log.warning("upstream response exceeded limit after unmasking")
+                        return self._json(502, {"error": "upstream response too large after unmasking"})
                     except UnicodeDecodeError:
                         pass
             self._relay_head(status, rheaders, len(data))
