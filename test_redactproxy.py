@@ -394,7 +394,7 @@ class _UpstreamHandler(BaseHTTPRequestHandler):
                 self.wfile.write(body)
             else:
                 event = {"choices": [{"index": 0, "delta": {"content": repeated}}]}
-                body = ("data: " + json.dumps(event) + "\\n\\ndata: [DONE]\\n\\n").encode("utf-8")
+                body = ("data: " + json.dumps(event) + "\n\ndata: [DONE]\n\n").encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "text/event-stream")
                 self.send_header("Content-Length", str(len(body)))
