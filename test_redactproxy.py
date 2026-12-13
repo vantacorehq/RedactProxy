@@ -376,6 +376,31 @@ class _UpstreamHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         raw = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         self.server.received.append(raw.decode("utf-8"))
+        if self.path in ("/repeat-json", "/repeat-text", "/repeat-sse"):
+            repeated = "[BLOB_1]" * 500
+            if self.path == "/repeat-json":
+                body = json.dumps({"choices": [{"message": {"content": repeated}}]}).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            elif self.path == "/repeat-text":
+                body = repeated.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            else:
+                event = {"choices": [{"index": 0, "delta": {"content": repeated}}]}
+                body = ("data: " + json.dumps(event) + "\\n\\ndata: [DONE]\\n\\n").encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            return
         if self.path == "/redirect":
             self.send_response(307)
             self.send_header("Location", "http://127.0.0.1:%d/target" % self.server.server_address[1])
@@ -810,6 +835,43 @@ class ResponseLimitTests(ProxyHarness, unittest.TestCase):
         status, body = _call(self.base, "/v1/chat/completions", _chat("a" * 100))
         self.assertEqual(status, 502)
         self.assertEqual(json.loads(body), {"error": "upstream response too large"})
+
+class ResponseUnmaskExpansionTests(ProxyHarness, unittest.TestCase):
+    def setUp(self):
+        super().setUp()
+        self.proxy.cfg.max_response = 8192
+        self.proxy.redactor = Redactor(
+            Policy(custom=[{"name": "BLOB", "pattern": "X{1000}"}])
+        )
+
+    def _request(self, path):
+        return _call(self.base, path, _chat("X" * 1000))
+
+    def test_json_unmask_expansion_is_bounded_before_serialization(self):
+        status, body = self._request("/repeat-json")
+        self.assertEqual(status, 502)
+        self.assertEqual(
+            json.loads(body),
+            {"error": "upstream response too large after unmasking"},
+        )
+
+    def test_text_unmask_expansion_is_bounded_before_encoding(self):
+        status, body = self._request("/repeat-text")
+        self.assertEqual(status, 502)
+        self.assertEqual(
+            json.loads(body),
+            {"error": "upstream response too large after unmasking"},
+        )
+
+    def test_sse_unmask_expansion_is_bounded_per_event(self):
+        status, body = self._request("/repeat-sse")
+        self.assertEqual(status, 200)
+        self.assertLessEqual(len(body), self.proxy.cfg.max_response)
+        self.assertIn(
+            "redactproxy_upstream_errors_total 1",
+            self.proxy.metrics.render(),
+        )
+
 
 class AuthAndMetricsTests(ProxyHarness, unittest.TestCase):
     token = "test-proxy-token-0123456789abcdef-xyz"
