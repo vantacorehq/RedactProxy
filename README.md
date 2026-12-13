@@ -11,7 +11,7 @@ RedactProxy is a Python HTTP gateway that inspects JSON and text request bodies,
 - Supports OpenAI-compatible and Anthropic request paths, including supported Server-Sent Events response fields.
 - Preserves JSON object keys and skips configured protocol metadata values.
 - Exposes health, Prometheus metrics, and a policy dry-run endpoint.
-- Bounds request and response sizes and concurrent handlers.
+- Bounds request and response sizes, including expansion caused by restoring masked values in JSON, text, and SSE responses, and bounds concurrent handlers.
 - Uses the Python standard library at runtime; Python 3.10 or newer is required.
 
 ## Request flow
