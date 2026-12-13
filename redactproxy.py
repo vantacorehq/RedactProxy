@@ -794,17 +794,24 @@ def sse_unmask(resp, vault: Vault, max_output_bytes: Optional[int] = None) -> It
     def tails(only=None) -> List[bytes]:
         """Сбрасывает удержанные хвосты отдельными событиями."""
         out = []
+        total = 0
         for slot, um in unmaskers.items():
             if only is not None and slot not in only:
                 continue
             tail = um.flush()
             if not tail:
                 continue
+            total += len(tail.encode("utf-8"))
+            if max_output_bytes is not None and total > max_output_bytes:
+                raise ResponseTooLarge()
             ev = copy.deepcopy(last[slot])
             for s, cont, key in _slots(ev):
                 cont[key] = tail if s == slot else ""
             prefix = b"event: content_block_delta\n" if slot[0] == "a" else b""
-            out.append(prefix + _sse_line(ev) + b"\n")
+            chunk = prefix + _sse_line(ev) + b"\n"
+            if max_output_bytes is not None and len(chunk) > max_output_bytes:
+                raise ResponseTooLarge()
+            out.append(chunk)
         return out
 
     held: List[bytes] = []  # строки event:/id:/retry:, ожидающие своего data:
@@ -845,13 +852,21 @@ def sse_unmask(resp, vault: Vault, max_output_bytes: Optional[int] = None) -> It
             yield line
             continue
         snapshot = copy.deepcopy(ev)
+        expanded_bytes = 0
         for slot, cont, key in slots:
             um = unmaskers.get(slot)
             if um is None:
                 um = unmaskers[slot] = StreamUnmasker(vault, max_output_bytes)
             last[slot] = snapshot
-            cont[key] = um.feed(cont[key])
-        yield _sse_line(ev)
+            restored = um.feed(cont[key])
+            expanded_bytes += len(restored.encode("utf-8"))
+            if max_output_bytes is not None and expanded_bytes > max_output_bytes:
+                raise ResponseTooLarge()
+            cont[key] = restored
+        encoded = _sse_line(ev)
+        if max_output_bytes is not None and len(encoded) > max_output_bytes:
+            raise ResponseTooLarge()
+        yield encoded
     yield from tails()
     yield from held
 
