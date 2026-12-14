@@ -844,7 +844,11 @@ def sse_unmask(resp, vault: Vault, max_output_bytes: Optional[int] = None) -> It
         if etype == "message_stop":
             yield from tails()
         elif etype == "content_block_stop":
-            yield from tails({("a", ev.get("index", 0))})
+            # Upstream event fields are untrusted. Validate the index before
+            # constructing a set or flushing per-stream state.
+            index = ev.get("index", 0)
+            if isinstance(index, int) and not isinstance(index, bool) and index >= 0:
+                yield from tails({("a", index)})
         yield from held
         held = []
         slots = _slots(ev)
