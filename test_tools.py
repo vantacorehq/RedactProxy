@@ -83,3 +83,29 @@ def test_policy_check_rejects_empty_action_names():
         assert any("имена типов должны быть непустыми строками" in error for error in errors)
     finally:
         directory.cleanup()
+
+
+def test_policy_check_rejects_unknown_top_level_keys():
+    directory, path = _policy_file({"unmask_response": False})
+    try:
+        errors = check_policy(path)
+        assert errors
+        assert "unknown policy key" in errors[0]
+    finally:
+        directory.cleanup()
+
+
+def test_policy_check_rejects_unknown_custom_detector_fields():
+    directory, path = _policy_file({
+        "custom": [{
+            "name": "employee",
+            "pattern": r"EMP-\\d+",
+            "ignore_csae": True,
+        }]
+    })
+    try:
+        errors = check_policy(path)
+        assert errors
+        assert "unknown custom detector field" in errors[0]
+    finally:
+        directory.cleanup()
