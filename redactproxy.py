@@ -230,7 +230,7 @@ def build_custom(spec: dict) -> Detector:
     allowed_fields = {"name", "pattern", "group", "priority", "action", "ignore_case"}
     unknown_fields = set(spec) - allowed_fields
     if unknown_fields:
-        raise ValueError("unknown custom detector field(s): " + ", ".join(sorted(unknown_fields)))
+        raise ValueError("unknown custom detector field(s): " + ", ".join(sorted((str(key) for key in unknown_fields))))
     if not isinstance(pattern, str):
         raise ValueError("custom detector pattern must be a string")
     if not pattern or len(pattern) > MAX_CUSTOM_PATTERN_CHARS:
@@ -399,7 +399,7 @@ class Policy:
 
     @classmethod
     def from_file(cls, path) -> "Policy":
-        """Читает политику из JSON; лишние ключи (например _comment) игнорируются."""
+        """Читает политику из JSON; неизвестные ключи запрещены, кроме _comment."""
         if not path:
             return cls()
         data = json.loads(Path(path).read_text(encoding="utf-8"))
