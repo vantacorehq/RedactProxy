@@ -81,6 +81,27 @@ class ConfigEnvironmentTests(unittest.TestCase):
 
 
 class PolicyValidationTests(unittest.TestCase):
+    def test_unknown_top_level_policy_keys_are_rejected_but_comment_is_allowed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "policy.json")
+            with open(path, "w", encoding="utf-8") as stream:
+                json.dump({"_comment": "valid comment", "unmask_response": False}, stream)
+            with self.assertRaisesRegex(ValueError, "unknown policy key"):
+                Policy.from_file(path)
+
+            with open(path, "w", encoding="utf-8") as stream:
+                json.dump({"_comment": "valid comment", "unmask_responses": False}, stream)
+            policy = Policy.from_file(path)
+            self.assertFalse(policy.unmask_responses)
+
+    def test_unknown_custom_detector_fields_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "unknown custom detector field"):
+            Redactor(Policy(custom=[{
+                "name": "EMP_ID",
+                "pattern": r"EMP-\\d+",
+                "ignore_csae": True,
+            }]))
+
     def test_boolean_policy_flags_reject_string_values(self):
         for key in ("unmask_responses", "passthrough_binary"):
             with self.subTest(key=key), tempfile.TemporaryDirectory() as directory:
