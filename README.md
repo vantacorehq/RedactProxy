@@ -47,7 +47,7 @@ For Anthropic, set `UPSTREAM_URL=https://api.anthropic.com`.
 
 ## Policy
 
-Start with [policy.example.json](policy.example.json). Policies can configure actions by detector type, disable detectors, define exact-value allowlists, add regular-expression detectors, control response restoration, and opt into binary passthrough.
+Start with [policy.example.json](policy.example.json). Policies can configure actions by detector type, disable detectors, define exact-value allowlists, add regular-expression detectors, control response restoration, and opt into binary passthrough. Unknown top-level keys and unknown custom-detector fields are rejected so misspelled security settings cannot silently fall back to defaults; `_comment` is the only accepted annotation field.
 
 Validate a policy before starting the proxy:
 
