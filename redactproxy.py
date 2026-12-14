@@ -227,6 +227,10 @@ def build_custom(spec: dict) -> Detector:
     ignore_case = spec.get("ignore_case", False)
     if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,99}", name):
         raise ValueError("custom detector name must be a valid identifier of at most 100 characters")
+    allowed_fields = {"name", "pattern", "group", "priority", "action", "ignore_case"}
+    unknown_fields = set(spec) - allowed_fields
+    if unknown_fields:
+        raise ValueError("unknown custom detector field(s): " + ", ".join(sorted(unknown_fields)))
     if not isinstance(pattern, str):
         raise ValueError("custom detector pattern must be a string")
     if not pattern or len(pattern) > MAX_CUSTOM_PATTERN_CHARS:
@@ -401,6 +405,15 @@ class Policy:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         if not isinstance(data, dict):
             raise ValueError("policy root must be an object")
+        allowed_keys = {
+            "_comment", "actions", "disabled", "allowlist", "custom",
+            "unmask_responses", "passthrough_binary",
+        }
+        unknown_keys = set(data) - allowed_keys
+        if unknown_keys:
+            raise ValueError("unknown policy key(s): " + ", ".join(sorted(unknown_keys)))
+        if "_comment" in data and not isinstance(data["_comment"], str):
+            raise ValueError("_comment must be a string")
         for key in ("unmask_responses", "passthrough_binary"):
             if key in data and not isinstance(data[key], bool):
                 raise ValueError(f"{key} must be a boolean")
