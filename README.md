@@ -1,5 +1,9 @@
 # RedactProxy
 
+
+<p align="center">
+  <img src="docs/architecture.svg" alt="Traffic gateway" width="100%">
+</p>
 Privacy filtering for OpenAI-compatible and Anthropic API traffic.
 
 RedactProxy is a Python HTTP gateway that inspects JSON and text request bodies, applies configurable policies to detected sensitive values, forwards sanitized requests to an upstream model API, and restores reversible tokens in supported response fields.
