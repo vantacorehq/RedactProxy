@@ -52,6 +52,25 @@ class StreamSlotValidationTests(unittest.TestCase):
         output = list(sse_unmask(io.BytesIO(line), Vault()))
         self.assertEqual(output[0], line)
 
+    def test_multiline_sse_data_is_joined_before_json_unmasking(self):
+        vault = Vault()
+        vault.token_for("EMAIL", "private@example.com")
+        stream = (
+            b"id: 7\\n"
+            b"event: message\\n"
+            b'data: {"choices":[{"delta":\\n'
+            b'data: {"content":"[EMAIL_1]"}}]}\\n'
+            b"\\n"
+            b"data: [DONE]\\n"
+            b"\\n"
+        )
+        output = b"".join(sse_unmask(io.BytesIO(stream), vault))
+        self.assertIn(b"id: 7\\n", output)
+        self.assertIn(b"event: message\\n", output)
+        self.assertIn(b'"content": "private@example.com"', output)
+        self.assertNotIn(b"[EMAIL_1]", output)
+        self.assertIn(b"data: [DONE]\\n", output)
+
     def test_valid_stream_indexes_are_preserved(self):
         anthropic = {"type": "content_block_delta", "index": 2, "delta": {"text": "x"}}
         openai = {"choices": [{"index": 3, "delta": {"content": "y"}}]}
