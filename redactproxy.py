@@ -800,12 +800,12 @@ class LimitedLineReader:
 
 
 def sse_unmask(resp, vault: Vault, max_output_bytes: Optional[int] = None) -> Iterator[bytes]:
-    """Построчно читает SSE-ответ апстрима и отдаёт байты с восстановленными токенами."""
+    """Parse complete SSE events, restore tokens, and preserve event framing."""
     unmaskers: Dict[tuple, StreamUnmasker] = {}
     last: Dict[tuple, dict] = {}
 
     def tails(only=None) -> List[bytes]:
-        """Сбрасывает удержанные хвосты отдельными событиями."""
+        """Flush held token suffixes as standalone content events."""
         out = []
         total = 0
         for slot, um in unmaskers.items():
@@ -818,8 +818,8 @@ def sse_unmask(resp, vault: Vault, max_output_bytes: Optional[int] = None) -> It
             if max_output_bytes is not None and total > max_output_bytes:
                 raise ResponseTooLarge()
             ev = copy.deepcopy(last[slot])
-            for s, cont, key in _slots(ev):
-                cont[key] = tail if s == slot else ""
+            for current, cont, key in _slots(ev):
+                cont[key] = tail if current == slot else ""
             prefix = b"event: content_block_delta\n" if slot[0] == "a" else b""
             chunk = prefix + _sse_line(ev) + b"\n"
             if max_output_bytes is not None and len(chunk) > max_output_bytes:
@@ -827,61 +827,79 @@ def sse_unmask(resp, vault: Vault, max_output_bytes: Optional[int] = None) -> It
             out.append(chunk)
         return out
 
-    held: List[bytes] = []  # строки event:/id:/retry:, ожидающие своего data:
-    for line in iter(resp.readline, b""):
-        if line.startswith((b"event:", b"id:", b"retry:")):
-            held.append(line)
-            continue
-        if not line.startswith(b"data:"):
-            yield from held
-            held = []
-            yield line
-            continue
-        payload = line[5:].strip()
+    def emit_event(lines: List[bytes]) -> Iterator[bytes]:
+        if not lines:
+            return
+        data_lines = []
+        metadata = []
+        for raw_line in lines:
+            if raw_line.startswith(b"data:"):
+                value = raw_line[5:].rstrip(b"\r\n")
+                if value.startswith(b" "):
+                    value = value[1:]
+                data_lines.append(value)
+            else:
+                metadata.append(raw_line)
+
+        if not data_lines:
+            yield from lines
+            return
+
+        payload = b"\n".join(data_lines)
         if payload == b"[DONE]":
             yield from tails()
-            yield from held
-            held = []
-            yield line
-            continue
+            yield from lines
+            return
+
         try:
             ev = json.loads(payload.decode("utf-8"))
         except (ValueError, RecursionError):
-            # Malformed or excessively nested upstream events are forwarded
-            # unchanged; they must not crash the streaming worker.
-            yield from held
-            held = []
-            yield line
-            continue
+            # Preserve malformed upstream events byte-for-byte.
+            yield from lines
+            return
+
         etype = ev.get("type") if isinstance(ev, dict) else None
         if etype == "message_stop":
             yield from tails()
         elif etype == "content_block_stop":
             yield from tails({("a", ev.get("index", 0))})
-        yield from held
-        held = []
+
         slots = _slots(ev)
         if not slots:
-            yield line
-            continue
+            yield from lines
+            return
+
         snapshot = copy.deepcopy(ev)
         expanded_bytes = 0
         for slot, cont, key in slots:
-            um = unmaskers.get(slot)
-            if um is None:
-                um = unmaskers[slot] = StreamUnmasker(vault, max_output_bytes)
+            unmasker = unmaskers.get(slot)
+            if unmasker is None:
+                unmasker = unmaskers[slot] = StreamUnmasker(vault, max_output_bytes)
             last[slot] = snapshot
-            restored = um.feed(cont[key])
+            restored = unmasker.feed(cont[key])
             expanded_bytes += len(restored.encode("utf-8"))
             if max_output_bytes is not None and expanded_bytes > max_output_bytes:
                 raise ResponseTooLarge()
             cont[key] = restored
-        encoded = _sse_line(ev)
+
+        encoded = b"".join(metadata) + _sse_line(ev)
         if max_output_bytes is not None and len(encoded) > max_output_bytes:
             raise ResponseTooLarge()
         yield encoded
+
+    event_lines: List[bytes] = []
+    for line in iter(resp.readline, b""):
+        if line in (b"\n", b"\r\n"):
+            yield from emit_event(event_lines)
+            yield line
+            event_lines = []
+        else:
+            event_lines.append(line)
+
+    if event_lines:
+        yield from emit_event(event_lines)
+        yield b"\n"
     yield from tails()
-    yield from held
 
 
 class Metrics:
