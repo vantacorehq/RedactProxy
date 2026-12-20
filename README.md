@@ -1,6 +1,11 @@
 # RedactProxy
 
 
+## Animated walkthrough
+
+![RedactProxy request-flow walkthrough](docs/demo.gif)
+
+
 <p align="center">
   <img src="docs/architecture.svg" alt="Traffic gateway" width="100%">
 </p>
