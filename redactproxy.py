@@ -369,7 +369,16 @@ class StreamUnmasker:
     def __init__(self, vault: Vault, max_output_bytes: Optional[int] = None) -> None:
         self.vault = vault
         self.max_output_bytes = max_output_bytes
+        self._emitted_bytes = 0
         self._buf = ""
+
+    def _restore(self, text: str) -> str:
+        if self.max_output_bytes is None:
+            return self.vault.restore(text)
+        remaining = self.max_output_bytes - self._emitted_bytes
+        restored = self.vault.restore(text, remaining)
+        self._emitted_bytes += len(restored.encode("utf-8"))
+        return restored
 
     def feed(self, chunk: str) -> str:
         self._buf += chunk
@@ -378,10 +387,10 @@ class StreamUnmasker:
             ready, self._buf = self._buf[: m.start()], self._buf[m.start():]
         else:
             ready, self._buf = self._buf, ""
-        return self.vault.restore(ready, self.max_output_bytes)
+        return self._restore(ready)
 
     def flush(self) -> str:
-        out = self.vault.restore(self._buf, self.max_output_bytes)
+        out = self._restore(self._buf)
         self._buf = ""
         return out
 
