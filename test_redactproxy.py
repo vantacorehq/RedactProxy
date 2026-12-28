@@ -16,7 +16,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from redactproxy import (BlockedError, Config, Detector, Finding, Policy, ProxyServer,
-                         Redactor, StreamUnmasker, Vault, main, serve, sse_unmask, _is_loopback_host, _slots)
+                         Redactor, ResponseTooLarge, StreamUnmasker, Vault, main, serve, sse_unmask, _is_loopback_host, _slots)
 
 PEM = ("-----BEGIN RSA PRIVATE KEY-----\n"
        "MIIEowIBAAKCAQEAu1SU1LfVLPHCozMxH2Mo4lgOEePzNm0tRgeLezV6ffAt0gun\n"
@@ -37,17 +37,15 @@ class StreamUnmaskerBudgetTests(unittest.TestCase):
         stream = StreamUnmasker(vault, max_output_bytes=20)
 
         self.assertEqual(stream.feed("1234567890[EMAIL_"), "1234567890")
-        with self.assertRaises(Exception) as caught:
+        with self.assertRaises(ResponseTooLarge):
             stream.feed("1]")
-        self.assertEqual(type(caught.exception).__name__, "ResponseTooLarge")
 
     def test_output_limit_counts_utf8_bytes_across_feed_and_flush(self):
         stream = StreamUnmasker(Vault(), max_output_bytes=5)
         self.assertEqual(stream.feed("éé"), "éé")
         stream._buf = "é"
-        with self.assertRaises(Exception) as caught:
+        with self.assertRaises(ResponseTooLarge):
             stream.flush()
-        self.assertEqual(type(caught.exception).__name__, "ResponseTooLarge")
 
 
 class StreamSlotValidationTests(unittest.TestCase):
