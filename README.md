@@ -1,10 +1,11 @@
 # RedactProxy
 
+> **Run (loopback):** `UPSTREAM_URL=https://api.openai.com PROXY_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')" python redactproxy.py serve --host 127.0.0.1 --port 8080 --policy policy.example.json`
+> **Benchmark:** no benchmark harness or measured throughput/latency figures are documented in the current repository README. Do not treat invented or cross-machine figures as results; add a benchmark only with a defined payload mix, upstream stub, concurrency, warmup, repetitions, and correctness checks.
 
 ## Animated walkthrough
 
 ![RedactProxy request-flow walkthrough](docs/demo.gif)
-
 
 <p align="center">
   <img src="docs/architecture.svg" alt="Traffic gateway" width="100%">
