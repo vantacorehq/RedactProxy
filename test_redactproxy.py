@@ -30,6 +30,26 @@ def mask(text, redactor=None):
     return out, vault
 
 
+class StreamUnmaskerBudgetTests(unittest.TestCase):
+    def test_output_limit_is_aggregate_across_chunks_and_token_boundaries(self):
+        vault = Vault()
+        vault.token_for("EMAIL", "private@example.com")
+        stream = StreamUnmasker(vault, max_output_bytes=20)
+
+        self.assertEqual(stream.feed("1234567890[EMAIL_"), "1234567890")
+        with self.assertRaises(Exception) as caught:
+            stream.feed("1]")
+        self.assertEqual(type(caught.exception).__name__, "ResponseTooLarge")
+
+    def test_output_limit_counts_utf8_bytes_across_feed_and_flush(self):
+        stream = StreamUnmasker(Vault(), max_output_bytes=5)
+        self.assertEqual(stream.feed("éé"), "éé")
+        stream._buf = "é"
+        with self.assertRaises(Exception) as caught:
+            stream.flush()
+        self.assertEqual(type(caught.exception).__name__, "ResponseTooLarge")
+
+
 class StreamSlotValidationTests(unittest.TestCase):
     def test_untrusted_stream_indexes_must_be_nonnegative_integers(self):
         for index in ([], {}, True, -1, "0"):
