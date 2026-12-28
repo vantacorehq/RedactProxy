@@ -41,9 +41,10 @@ class StreamUnmaskerBudgetTests(unittest.TestCase):
             stream.feed("1]")
 
     def test_output_limit_counts_utf8_bytes_across_feed_and_flush(self):
-        stream = StreamUnmasker(Vault(), max_output_bytes=5)
-        self.assertEqual(stream.feed("éé"), "éé")
-        stream._buf = "é"
+        vault = Vault()
+        vault.token_for("EMAIL", "x@example.com")
+        stream = StreamUnmasker(vault, max_output_bytes=5)
+        self.assertEqual(stream.feed("éé[EMAIL_"), "éé")
         with self.assertRaises(ResponseTooLarge):
             stream.flush()
 
