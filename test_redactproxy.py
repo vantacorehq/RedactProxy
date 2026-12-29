@@ -382,7 +382,8 @@ class _UpstreamHandler(BaseHTTPRequestHandler):
     """Поддельный апстрим: эхо (JSON) или SSE кусками по 4 символа."""
 
     def log_message(self, fmt, *args):
-        pass
+        count = getattr(self.server, "request_log_count", 0)
+        self.server.request_log_count = count + 1
 
     def do_GET(self):
         self.server.client_hop_header = self.headers.get("X-Client-Hop")
@@ -726,15 +727,18 @@ class ProxyTests(ProxyHarness, unittest.TestCase):
         class SlowPeer:
             def __init__(self):
                 self.received = 0
+                self.sent = bytearray()
+                self.shutdown_mode = None
+                self.closed = False
 
             def settimeout(self, timeout):
                 self.timeout = timeout
 
-            def sendall(self, _data):
-                pass
+            def sendall(self, data):
+                self.sent.extend(data)
 
-            def shutdown(self, _how):
-                pass
+            def shutdown(self, how):
+                self.shutdown_mode = how
 
             def recv(self, _size):
                 self.received += 1
@@ -742,7 +746,7 @@ class ProxyTests(ProxyHarness, unittest.TestCase):
                 return b"x" if self.received < 20 else b""
 
             def close(self):
-                pass
+                self.closed = True
 
         acquired = [
             self.proxy._request_slots.acquire(blocking=False)
