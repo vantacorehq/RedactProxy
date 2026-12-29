@@ -765,6 +765,9 @@ class ProxyTests(ProxyHarness, unittest.TestCase):
         elapsed = time.monotonic() - started
         self.assertLess(elapsed, 0.75)
         self.assertLessEqual(peer.received, 7)
+        self.assertTrue(peer.sent)
+        self.assertIsNotNone(peer.shutdown_mode)
+        self.assertTrue(peer.closed)
 
     def test_upstream_body_read_timeout_returns_controlled_502(self):
         self.proxy.cfg.timeout = 0.05
