@@ -960,8 +960,10 @@ class _Handler(BaseHTTPRequestHandler):
         self.connection.settimeout(self.server.cfg.timeout)
     server_version = "RedactProxy/" + __version__
 
-    def log_message(self, fmt, *args) -> None:  # штатный access-лог отключён
-        pass
+    def log_message(self, fmt, *args) -> None:  # request text may contain sensitive URL data
+        count = getattr(self.server, "_redactproxy_access_count", 0)
+        self.server._redactproxy_access_count = count + 1
+        log.debug("HTTP access event recorded (count=%d)", count + 1)
 
     do_GET = do_HEAD = do_OPTIONS = do_POST = do_PUT = do_PATCH = do_DELETE = lambda self: self._handle()
 
