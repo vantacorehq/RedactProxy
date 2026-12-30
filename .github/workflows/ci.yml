@@ -28,3 +28,13 @@ jobs:
       - name: Static analysis
         run: ruff check --select E4,E7,E9,F redactproxy.py tools.py test_redactproxy.py test_tools.py
       - run: pytest -q
+      - name: Run deterministic redaction throughput and latency benchmark
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        run: python bench_redactproxy.py | tee redactproxy-benchmark.txt
+      - name: Upload benchmark measurements
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        uses: actions/upload-artifact@v4
+        with:
+          name: redactproxy-benchmarks
+          path: redactproxy-benchmark.txt
+          retention-days: 30
