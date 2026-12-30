@@ -13,7 +13,7 @@ from redactproxy import Redactor, Vault
 
 
 WARMUPS = 3
-SAMPLES = 21
+SAMPLES = 101
 CASES = (
     ("small", 1024, 500),
     ("medium", 8192, 100),
@@ -71,13 +71,16 @@ def main() -> int:
         durations.sort()
         median = statistics.median(durations)
         p95 = durations[int((len(durations) - 1) * 0.95)]
+        p99 = durations[int((len(durations) - 1) * 0.99)]
         total_bytes = size * iterations
         print(f"case={name}")
         print(f"payload_bytes={size}")
         print(f"iterations_per_sample={iterations}")
         print(f"latency_p50_ms={median * 1000:.3f}")
         print(f"latency_p95_ms={p95 * 1000:.3f}")
+        print(f"latency_p99_ms={p99 * 1000:.3f}")
         print(f"requests_per_second_p50={iterations / median:.2f}")
+        print(f"requests_per_second_p99={iterations / p99:.2f}")
         print(f"input_bytes_per_second_p50={total_bytes / median:.2f}")
         print(f"output_checksum={expected_digest}")
 
