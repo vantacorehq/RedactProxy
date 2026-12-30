@@ -94,8 +94,11 @@ Other paths are forwarded upstream. Proxy-generated responses include 400, 401, 
 
 ```bash
 python -m unittest -v test_redactproxy
+python bench_redactproxy.py
 docker build -t redactproxy .
 ```
+
+The benchmark reports per-sample p50/p95/p99 latency, median throughput, and output checksums for small, medium, and large text payloads. CI archives the raw measurements from the Ubuntu/Python 3.12 job; results are environment-specific and should not be compared across unlike runners.
 
 ## Security and protocol boundaries
 
