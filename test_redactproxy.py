@@ -984,10 +984,10 @@ class MalformedStreamControlEventTests(unittest.TestCase):
         token = vault.token_for("EMAIL", "private@example.com")
         self.assertEqual(token, "[EMAIL_1]")
         events = [
-            b'data: {"type":"content_block_delta","index":0,"delta":{"text":"[EMAIL_"}}\n',
-            b'data: {"type":"content_block_stop","index":[]}\n',
-            b'data: {"type":"content_block_delta","index":0,"delta":{"text":"1]"}}\n',
-            b'data: {"type":"message_stop"}\n',
+            b'data: {"type":"content_block_delta","index":0,"delta":{"text":"[EMAIL_"}}\n\n',
+            b'data: {"type":"content_block_stop","index":[]}\n\n',
+            b'data: {"type":"content_block_delta","index":0,"delta":{"text":"1]"}}\n\n',
+            b'data: {"type":"message_stop"}\n\n',
         ]
         output = b"".join(sse_unmask(io.BytesIO(b"".join(events)), vault))
         self.assertIn(b"private@example.com", output)
