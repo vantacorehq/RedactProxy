@@ -1,0 +1,7 @@
+# Mirror these values into the GitHub repository Topics setting.
+topics:
+  - llm-security
+  - pii-redaction
+  - api-gateway
+  - privacy
+  - python
