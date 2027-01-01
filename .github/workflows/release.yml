@@ -1,0 +1,59 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    name: Build / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build standalone executable
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip pyinstaller
+          python -m PyInstaller --clean --onefile --name redactproxy redactproxy.py
+      - name: Package binary and SHA256
+        shell: bash
+        run: |
+          python - <<'PY'
+          import hashlib, pathlib, zipfile
+          root = pathlib.Path("dist")
+          binary = root / ("redactproxy.exe" if __import__("os").name == "nt" else "redactproxy")
+          archive = root / f"redactproxy-${{ runner.os }}-${{ runner.arch }}.zip"
+          with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
+              z.write(binary, binary.name)
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          archive.with_suffix(archive.suffix + ".sha256").write_text(f"{digest}  {archive.name}\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: redactproxy-${{ runner.os }}-${{ runner.arch }}
+          path: dist/redactproxy-*
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          generate_release_notes: true
+          files: release-assets/*
