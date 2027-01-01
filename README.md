@@ -2,7 +2,7 @@
 
   [![CI](https://github.com/vantacorehq/RedactProxy/actions/workflows/ci.yml/badge.svg)](https://github.com/vantacorehq/RedactProxy/actions/workflows/ci.yml)
   ![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
-  ![License: MIT](https://img.shields.io/badge/License-MIT-8A7BDA)
+  ![License: AGPL-3.0-only](https://img.shields.io/badge/License-AGPL--3.0--only-blue)
 ## Animated walkthrough
 
 ![RedactProxy request-flow walkthrough](docs/demo.gif)
@@ -118,4 +118,4 @@ Pass additional detectors through `Redactor(extra_detectors=[...])`, or subclass
 
 ## License
 
-See [LICENSE](LICENSE).
+Licensed under AGPL-3.0-only. See [LICENSE](LICENSE). Commercial licensing is available under a separate signed agreement; see [COMMERCIAL.md](COMMERCIAL.md).
