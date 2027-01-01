@@ -8,7 +8,7 @@ version = "0.2.0"  # держите в синхроне с __version__ в redact
 description = "PII and credential redaction proxy for LLM APIs with bounded request concurrency"
 readme = "README.md"
 requires-python = ">=3.10"
-license = "MIT"
+license = "AGPL-3.0-only"
 license-files = ["LICENSE"]
 dependencies = []
 classifiers = [
