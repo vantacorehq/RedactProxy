@@ -977,5 +977,21 @@ class AuthAndMetricsTests(ProxyHarness, unittest.TestCase):
         self.assertNotIn("a@b.com", text)
 
 
+
+class MalformedStreamControlEventTests(unittest.TestCase):
+    def test_content_block_stop_with_untrusted_index_does_not_crash_or_flush(self):
+        vault = Vault()
+        token = vault.token_for("EMAIL", "private@example.com")
+        self.assertEqual(token, "[EMAIL_1]")
+        events = [
+            b'data: {"type":"content_block_delta","index":0,"delta":{"text":"[EMAIL_"}}\n\n',
+            b'data: {"type":"content_block_stop","index":[]}\n\n',
+            b'data: {"type":"content_block_delta","index":0,"delta":{"text":"1]"}}\n\n',
+            b'data: {"type":"message_stop"}\n\n',
+        ]
+        output = b"".join(sse_unmask(io.BytesIO(b"".join(events)), vault))
+        self.assertIn(b"private@example.com", output)
+        self.assertNotIn(b"[EMAIL_1]", output)
+
 if __name__ == "__main__":
     unittest.main()
