@@ -1,17 +1,14 @@
 # RedactProxy
 
-<p align="left">
   [![CI](https://github.com/vantacorehq/RedactProxy/actions/workflows/ci.yml/badge.svg)](https://github.com/vantacorehq/RedactProxy/actions/workflows/ci.yml)
   ![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
   ![License: MIT](https://img.shields.io/badge/License-MIT-8A7BDA)
-</p>
 ## Animated walkthrough
 
 ![RedactProxy request-flow walkthrough](docs/demo.gif)
 
 <p align="center">
   <img src="docs/architecture.svg" alt="Traffic gateway" width="100%">
-</p>
 Privacy filtering for OpenAI-compatible and Anthropic API traffic.
 
 RedactProxy is a Python HTTP gateway that inspects JSON and text request bodies, applies configurable policies to detected sensitive values, forwards sanitized requests to an upstream model API, and restores reversible tokens in supported response fields.
